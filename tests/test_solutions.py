@@ -207,6 +207,34 @@ def test_coin_change_make_edge_cases():
     assert coin_change_make([], 1) is None       # no coins at all
 
 
+def test_coin_change_make_deterministic_and_multiset_stable():
+    import random
+
+    rng = random.Random(37)
+    for _ in range(25):
+        coins = sorted(set(rng.randint(1, 30) for _ in range(rng.randint(1, 6))))
+        amount = rng.randint(1, 150)
+        first = coin_change_make(coins, amount)
+        second = coin_change_make(coins, amount)
+        if first is None:
+            assert second is None
+        else:
+            # deterministic: same input always yields the same combination
+            assert first == second
+            # multiset-stable under permutation of the coin list (first-come
+            # tie-break on equal dp values makes the walk order-insensitive)
+            shuffled = list(coins)
+            rng.shuffle(shuffled)
+            again = coin_change_make(shuffled, amount)
+            assert sorted(again or []) == sorted(first)
+            # never uses a coin larger than the remaining sub-amount: each
+            # step of the walk subtracts pick[a] <= a by construction
+            running = amount
+            for c in first:
+                assert 1 <= c <= running
+                running -= c
+
+
 def test_coin_change_validity():
     import random
     rng = random.Random(13)
