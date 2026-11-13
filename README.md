@@ -15,7 +15,7 @@ added over time.
 | Longest Palindromic Substring | `solutions/longest_palindrome.py` | center expansion (odd + even centers) | O(n^2) time, O(1) space |
 | Merge Intervals | `solutions/merge_intervals.py` | sort by start + sweep (+ brute reference) | O(n log n) time, O(n) space |
 | Binary Search — first / last occurrence | `solutions/binary_search.py` | two-sided binary search (+ count helper) | O(log n) time, O(1) space |
-| Coin Change (min coins) | `solutions/coin_change.py` | bottom-up DP over sub-amounts (+ brute reference) | O(amount * len(coins)) time, O(amount) space |
+| Coin Change (min coins) | `solutions/coin_change.py` | bottom-up DP over sub-amounts, backward walk reconstructs the coin multiset (+ brute reference) | O(amount * len(coins)) time, O(amount) space |
 | Topological Sort | `solutions/topo_sort.py` | Kahn's algorithm (in-degree queue, cycle detection) + brute reference | O(V + E) time, O(V + E) space |
 | LRU Cache | `solutions/lru_cache.py` | OrderedDict: MRU at the back, evict from the front | O(1) get/put, O(capacity) space |
 | Longest Common Substring | `solutions/longest_common_substring.py` | DP over suffix lengths, single rolling row (+ brute reference) | O(m*n) time, O(min(m,n)) space |
