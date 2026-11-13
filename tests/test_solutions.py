@@ -7,7 +7,7 @@ from solutions.heap import kth_largest, kth_largest_brute
 from solutions.longest_palindrome import longest_palindromic_substring, is_palindrome
 from solutions.merge_intervals import merge_intervals, merge_intervals_brute
 from solutions.binary_search import first_occurrence, last_occurrence, count_occurrences
-from solutions.coin_change import coin_change, coin_change_brute
+from solutions.coin_change import coin_change, coin_change_make, coin_change_brute
 from solutions.topo_sort import topological_sort, topological_sort_brute, TopoCycleError
 from solutions.lru_cache import LRUCache
 from solutions.longest_common_substring import (
@@ -179,6 +179,32 @@ def test_coin_change_degenerate():
         amount = rng.randint(0, 60)
         # DP answer must match the exhaustive reference exactly
         assert coin_change(coins, amount) == coin_change_brute(coins, amount)
+
+
+def test_coin_change_make_reconstructs():
+    import random
+
+    rng = random.Random(23)
+    for _ in range(25):
+        coins = sorted(set(rng.randint(1, 20) for _ in range(rng.randint(1, 5))))
+        amount = rng.randint(0, 90)
+        count = coin_change(coins, amount)
+        made = coin_change_make(coins, amount)
+        if count == -1:
+            assert made is None          # impossible amount -> no combination at all
+        else:
+            assert made is not None
+            assert sum(made) == amount           # it actually sums to the target
+            assert len(made) == count            # and uses exactly the minimum count
+            assert all(c in coins for c in made) # every coin drawn from the input set
+
+
+def test_coin_change_make_edge_cases():
+    assert coin_change_make([1, 2, 5], 11) is not None
+    assert sum(coin_change_make([1, 2, 5], 11)) == 11
+    assert coin_change_make([2], 3) is None      # odd amount, even coins only
+    assert coin_change_make([1], 0) == []        # zero amount -> empty combination
+    assert coin_change_make([], 1) is None       # no coins at all
 
 
 def test_coin_change_validity():
