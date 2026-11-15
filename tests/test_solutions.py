@@ -838,6 +838,11 @@ from solutions.interval_scheduling import (  # noqa: E402
     interval_scheduling,
     interval_scheduling_brute,
 )
+from solutions.matrix_chain import (  # noqa: E402
+    matrix_chain_min_mult,
+    matrix_chain_parenthesize,
+    matrix_chain_brute,
+)
 
 
 def test_interval_scheduling_known():
@@ -896,3 +901,181 @@ def test_interval_scheduling_result_is_valid_subset():
             if ok:
                 best = max(best, len(chosen))
         assert k == best
+
+
+def test_matrix_chain_known_clrs():
+    # the canonical CLRS example (30x35, 35x15, 15x5, 5x10, 10x20, 20x25):
+    # optimal cost is 15125 and one optimal parenthesization is shown in the book
+    dims = [30, 35, 15, 5, 10, 20, 25]
+    assert matrix_chain_min_mult(dims) == 15125
+    assert matrix_chain_brute(dims) == 15125
+    # the returned string must be a well-formed parenthesization over A1..A6
+    assert _is_valid_paren(matrix_chain_parenthesize(dims), len(dims) - 1)
+
+
+def test_matrix_chain_small_orders():
+    # hand-checkable tiny chains
+    assert matrix_chain_min_mult([5, 10]) == 0          # one matrix: nothing to do
+    assert matrix_chain_min_mult([5, 10, 3]) == 150     # (A1 A2): 5*10*3
+    # two possible splits; left-associative is cheaper here
+    dims = [40, 20, 30, 10]
+    assert matrix_chain_min_mult(dims) == matrix_chain_brute(dims)
+    assert _is_valid_paren(matrix_chain_parenthesize(dims), 3)
+
+
+def test_matrix_chain_single_matrix():
+    # a lone matrix is the empty product: zero multiplications, name only
+    assert matrix_chain_min_mult([7]) == 0
+    assert matrix_chain_brute([7]) == 0
+    assert matrix_chain_parenthesize([7]) == "A1"
+
+
+def test_matrix_chain_rejects_nonpositive_dim():
+    with pytest.raises(ValueError):
+        matrix_chain_min_mult([3, 0, 4])
+    with pytest.raises(ValueError):
+        matrix_chain_parenthesize([3, -1, 4])
+
+
+def test_matrix_chain_random_vs_brute():
+    # DP cost must match exhaustive enumeration on small random orders, and the
+    # DP's parenthesization must be a valid full parenthesization of the chain
+    import random
+
+    rng = random.Random(5)
+    for _ in range(80):
+        n = rng.randint(1, 7)
+        dims = [rng.randint(1, 25) for _ in range(n + 1)]
+        assert matrix_chain_min_mult(dims) == matrix_chain_brute(dims)
+        s = matrix_chain_parenthesize(dims)
+        assert _is_valid_paren(s, n)
+
+
+def test_matrix_chain_paren_is_optimal():
+    # the parenthesization the DP returns must achieve exactly the reported
+    # optimum: re-evaluate its cost from the string and compare to the min.
+    import random
+
+    rng = random.Random(11)
+    for _ in range(40):
+        n = rng.randint(2, 7)
+        dims = [rng.randint(1, 25) for _ in range(n + 1)]
+        s = matrix_chain_parenthesize(dims)
+        opt = matrix_chain_min_mult(dims)
+        assert _eval_paren_cost(s, dims) == opt
+
+
+def _is_valid_paren(s: str, n: int) -> bool:
+    """True iff `s` parses as a full parenthesization over A1..An.
+
+    Mirrors the CLRS rendering: an expression over lo..hi is either the leaf
+    Ai, or '( L R )' for some split k, or a bare 'L R' concatenation (which is
+    what lets top-level groupings like 'A1((A2A3)A4)' parse).  A string is
+    valid iff some derivation consumes exactly the whole token stream.
+    """
+    toks: list = []
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c in "()":
+            toks.append(c)
+            i += 1
+        elif c == "A":
+            j = i + 1
+            while j < len(s) and s[j].isdigit():
+                j += 1
+            toks.append(int(s[i + 1 : j]))
+            i = j
+        else:
+            return False
+    L = len(toks)
+    pos = [0]
+
+    def expr(lo: int, hi: int) -> bool:
+        if lo == hi:
+            if pos[0] >= L or toks[pos[0]] != lo:
+                return False
+            pos[0] += 1
+            return True
+        # option A: '(' expr expr ')'
+        if pos[0] < L and toks[pos[0]] == "(":
+            saved = pos[0]
+            pos[0] += 1
+            for k in range(lo, hi):
+                s1 = pos[0]
+                if expr(lo, k) and expr(k + 1, hi):
+                    if pos[0] < L and toks[pos[0]] == ")":
+                        pos[0] += 1
+                        return True
+                pos[0] = s1
+            pos[0] = saved
+        # option B: bare split expr expr
+        for k in range(lo, hi):
+            saved = pos[0]
+            if expr(lo, k) and expr(k + 1, hi):
+                return True
+            pos[0] = saved
+        return False
+
+    ok = expr(1, n)
+    return ok and pos[0] == L
+
+
+def _eval_paren_cost(s: str, dims: list[int]) -> int:
+    """Re-evaluate the scalar-multiplication cost of a parenthesization string.
+
+    Walks the same grammar as :func:`_is_valid_paren`, returning the total cost
+    of the tree it parses; raises ``ValueError`` if the string is malformed.
+    """
+    toks: list = []
+    i = 0
+    while i < len(s):
+        c = s[i]
+        if c in "()":
+            toks.append(c)
+            i += 1
+        elif c == "A":
+            j = i + 1
+            while j < len(s) and s[j].isdigit():
+                j += 1
+            toks.append(int(s[i + 1 : j]))
+            i = j
+        else:
+            raise ValueError(f"bad token {c!r}")
+    L = len(toks)
+    pos = [0]
+
+    def expr(lo: int, hi: int) -> int | None:
+        if lo == hi:
+            if pos[0] >= L or toks[pos[0]] != lo:
+                return None
+            pos[0] += 1
+            return 0
+        # option A: '(' expr expr ')'
+        if pos[0] < L and toks[pos[0]] == "(":
+            saved = pos[0]
+            pos[0] += 1
+            for k in range(lo, hi):
+                s1 = pos[0]
+                left = expr(lo, k)
+                right = expr(k + 1, hi) if left is not None else None
+                if left is not None and right is not None:
+                    if pos[0] < L and toks[pos[0]] == ")":
+                        pos[0] += 1
+                        return left + right + dims[lo - 1] * dims[k] * dims[hi]
+                pos[0] = s1
+            pos[0] = saved
+        # option B: bare split expr expr
+        for k in range(lo, hi):
+            saved = pos[0]
+            left = expr(lo, k)
+            right = expr(k + 1, hi) if left is not None else None
+            if left is not None and right is not None:
+                return left + right + dims[lo - 1] * dims[k] * dims[hi]
+            pos[0] = saved
+        return None
+
+    result = expr(1, len(dims) - 1)
+    if result is None or pos[0] != L:
+        raise ValueError("malformed parenthesization")
+    return result
