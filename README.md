@@ -27,6 +27,7 @@ added over time.
 | Word Break (can + count) | `solutions/word_break.py` | prefix DP: breakability boolean and segmentation count in one pass | O(n * m) time, O(n) space (n = len(s), m = max word length) |
 | Interval Scheduling (max non-overlapping set) | `solutions/interval_scheduling.py` | greedy by end time (exchange argument in docstring) + exhaustive subset reference | O(n log n) time, O(1) space |
 | Matrix Chain Multiplication | `solutions/matrix_chain.py` | CYK interval DP over chain spans: min scalar multiplications + split-point reconstruction (+ exhaustive Catalan reference) | O(n^3) time, O(n^2) space |
+| Huffman Coding | `solutions/huffman.py` | greedy frequency merge (min-heap) → codeword lengths; canonical decode from lengths alone (+ exhaustive merge-order reference) | O(V log V) encode, O(bits) decode, O(V) space |
 
 ## Run the tests
 
