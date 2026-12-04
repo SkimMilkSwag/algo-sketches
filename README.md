@@ -28,6 +28,7 @@ added over time.
 | Interval Scheduling (max non-overlapping set) | `solutions/interval_scheduling.py` | greedy by end time (exchange argument in docstring) + exhaustive subset reference | O(n log n) time, O(1) space |
 | Matrix Chain Multiplication | `solutions/matrix_chain.py` | CYK interval DP over chain spans: min scalar multiplications + split-point reconstruction (+ exhaustive Catalan reference) | O(n^3) time, O(n^2) space |
 | Huffman Coding | `solutions/huffman.py` | greedy frequency merge (min-heap) → codeword lengths; canonical decode from lengths alone (+ exhaustive merge-order reference) | O(V log V) encode, O(bits) decode, O(V) space |
+| Twenty-Four Game (checker) | `solutions/twenty_four.py` | CYK interval DP over operand subsets: value set per subset built bottom-up by size, tolerance-merged floats (+ exhaustive pair-reduction reference) | O(3^n · V²) time, O(2^n · n) space |
 
 ## Run the tests
 
