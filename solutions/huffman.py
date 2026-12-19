@@ -39,7 +39,14 @@ __all__ = [
 class _Node:
     """Internal tree node: a leaf (sym set) or an internal merge (left/right)."""
 
-    __slots__ = ("weight", "sym", "left", "right")
+    __slots__ = ("weight", "sym", "left", "right", "seq")
+
+    # Creation counter for deterministic tiebreaks: id() addresses vary
+    # between runs (and between isolated vs full-suite pytest runs), which
+    # made equal-weight merge order — and so the depth assignment — depend on
+    # memory layout. A monotonic seq makes heap ordering a pure function of
+    # the input, so the same weight multiset always yields the same tree.
+    _counter = 0
 
     def __init__(self, weight: int, sym: str | None = None,
                  left: "_Node | None" = None, right: "_Node | None" = None):
@@ -47,14 +54,14 @@ class _Node:
         self.sym = sym
         self.left = left
         self.right = right
+        _Node._counter += 1
+        self.seq = _Node._counter
 
     def __lt__(self, other: "_Node") -> bool:
         if self.weight != other.weight:
             return self.weight < other.weight
-        # tiebreak: leaves by symbol, internals by insertion order (id)
-        if self.sym is not None and other.sym is not None:
-            return self.sym < other.sym
-        return id(self) < id(other)
+        # tiebreak: creation order (deterministic; see the seq comment above)
+        return self.seq < other.seq
 
 
 def huffman_lengths(weights: dict[str, int]) -> dict[str, int]:
@@ -78,7 +85,11 @@ def huffman_lengths(weights: dict[str, int]) -> dict[str, int]:
 
     import heapq
 
-    heap = [_Node(w, s) for s, w in weights.items()]
+    # Leaves are seeded in sorted-symbol order so the heap's initial contents
+    # are a function of the weight multiset alone: with equal weights, dict
+    # iteration order would otherwise decide which symbols end up shallow, and
+    # the same distribution could yield different lengths on shuffled input.
+    heap = [_Node(weights[s], s) for s in sorted(weights)]
     heapq.heapify(heap)
     while len(heap) > 1:
         a = heapq.heappop(heap)
