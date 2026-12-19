@@ -843,6 +843,11 @@ from solutions.matrix_chain import (  # noqa: E402
     matrix_chain_parenthesize,
     matrix_chain_brute,
 )
+from solutions.maximum_subarray import (  # noqa: E402
+    maximum_subarray,
+    maximum_subarray_indices,
+    maximum_subarray_brute,
+)
 
 
 def test_interval_scheduling_known():
@@ -1079,3 +1084,59 @@ def _eval_paren_cost(s: str, dims: list[int]) -> int:
     if result is None or pos[0] != L:
         raise ValueError("malformed parenthesization")
     return result
+
+
+def test_maximum_subarray_known():
+    # classic LeetCode 53 examples
+    assert maximum_subarray([-2, 1, -3, 4, -1, 2, 1, -5, 4]) == 6
+    assert maximum_subarray([1]) == 1
+    assert maximum_subarray([5, 4, -1, 7, 8]) == 23
+    # all-negative: the best run is the single largest element
+    assert maximum_subarray([-3, -1, -2]) == -1
+    assert maximum_subarray([-5]) == -5
+
+
+def test_maximum_subarray_empty_raises():
+    for fn in (maximum_subarray, maximum_subarray_indices, maximum_subarray_brute):
+        with pytest.raises(ValueError):
+            fn([])
+
+
+def test_maximum_subarray_indices_reconstructs():
+    # the reported (start, end) must slice out exactly the best sum
+    s, a, b = maximum_subarray_indices([-2, 1, -3, 4, -1, 2, 1, -5, 4])
+    assert (s, a, b) == (6, 3, 6)
+    arr = [-2, 1, -3, 4, -1, 2, 1, -5, 4]
+    assert sum(arr[a : b + 1]) == s
+    # all-negative: single largest element, its own index
+    assert maximum_subarray_indices([-3, -1, -2]) == (-1, 1, 1)
+    # single element
+    assert maximum_subarray_indices([7]) == (7, 0, 0)
+
+
+def test_maximum_subarray_random_vs_brute():
+    # Kadane must match the O(n^2) reference on random arrays, and the
+    # reconstructed slice must be a real contiguous run with that sum.
+    import random
+
+    rng = random.Random(13)
+    for _ in range(150):
+        n = rng.randint(1, 12)
+        arr = [rng.randint(-20, 20) for _ in range(n)]
+        got = maximum_subarray(arr)
+        assert got == maximum_subarray_brute(arr)
+        s, i, j = maximum_subarray_indices(arr)
+        assert s == got and 0 <= i <= j < n
+        assert sum(arr[i : j + 1]) == got
+
+
+def test_maximum_subarray_ties_break_earliest():
+    # two runs with the same best sum: the sweep keeps the first one found.
+    # ([3, -1, 3] would be a bad example — the middle element makes the whole
+    # array the unique best run; use disjoint positive runs instead.)
+    arr = [2, -5, 4]  # runs [0,0] and [2,2] both sum to their own element
+    s, i, j = maximum_subarray_indices(arr)
+    assert (s, i, j) == (4, 2, 2)  # 4 > 2, so no tie here — pick a real tie:
+    arr2 = [3, -5, 3]  # both single elements sum to 3; earliest wins
+    s2, i2, j2 = maximum_subarray_indices(arr2)
+    assert (s2, i2, j2) == (3, 0, 0)
