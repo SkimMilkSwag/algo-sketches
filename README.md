@@ -29,6 +29,7 @@ added over time.
 | Matrix Chain Multiplication | `solutions/matrix_chain.py` | CYK interval DP over chain spans: min scalar multiplications + split-point reconstruction (+ exhaustive Catalan reference) | O(n^3) time, O(n^2) space |
 | Huffman Coding | `solutions/huffman.py` | greedy frequency merge (min-heap) → codeword lengths; canonical decode from lengths alone (+ exhaustive merge-order reference) | O(V log V) encode, O(bits) decode, O(V) space |
 | Twenty-Four Game (checker) | `solutions/twenty_four.py` | CYK interval DP over operand subsets: value set per subset built bottom-up by size, tolerance-merged floats (+ exhaustive pair-reduction reference) | O(3^n · V²) time, O(2^n · n) space |
+| Maximum Subarray (Kadane) | `solutions/maximum_subarray.py` | single left-to-right sweep with run-start bookkeeping for index reconstruction (+ O(n^2) brute reference) | O(n) time, O(1) space |
 
 ## Run the tests
 
