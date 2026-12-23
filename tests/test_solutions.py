@@ -2437,3 +2437,64 @@ def test_chained_map_bucket_of():
 def test_chained_map_capacity_validation():
     with pytest.raises(ValueError):
         ChainedHashMap(capacity=0)
+
+
+# --- Top-k frequent elements ---------------------------------------------------------------
+
+from solutions.top_k_frequent import (  # noqa: E402
+    top_k_frequent,
+    top_k_most_common,
+    frequency_table,
+)
+
+
+def test_top_k_known():
+    assert top_k_frequent([1, 1, 1, 2, 2, 3], 2) == [1, 2]
+    assert top_k_most_common([1, 1, 1, 2, 2, 3], 2) == [1, 2]
+
+
+def test_top_k_ties_break_by_value():
+    # Equal counts: the heap version orders by value ascending (deterministic).
+    assert top_k_frequent([3, 3, 1, 1], 2) == [1, 3]
+    assert top_k_frequent([2, 2, 1, 1], 2) == [1, 2]
+
+
+def test_top_k_degenerate():
+    assert top_k_frequent([], 3) == []
+    assert top_k_frequent([1, 2], 0) == []
+    assert top_k_frequent([5], 1) == [5]
+    # k larger than the number of distinct values: everything comes back.
+    assert sorted(top_k_frequent([1, 1, 2], 5)) == [1, 2]
+
+
+def test_frequency_table():
+    assert frequency_table([1, 1, 2, 3, 3, 3]) == {1: 2, 2: 1, 3: 3}
+    assert frequency_table([]) == {}
+
+
+def test_top_k_random_multiset_agreement():
+    import random
+
+    rng = random.Random(59)
+    for _ in range(80):
+        n = rng.randint(1, 40)
+        nums = [rng.randint(1, 8) for _ in range(n)]
+        k = rng.randint(1, min(8, len(set(nums)) + 2))
+        heap_out = top_k_frequent(nums, k)
+        common_out = top_k_most_common(nums, k)
+        freq = frequency_table(nums)
+        # Both must return k values whose counts are the true top-k counts.
+        # (Which VALUES win a count tie differs between implementations —
+        # heap breaks by value ascending, Counter by insertion order — so the
+        # invariant is the COUNT multiset, not the value multiset.)
+        assert len(heap_out) == min(k, len(freq))
+        assert len(common_out) == min(k, len(freq))
+        top_counts = sorted(freq.values(), reverse=True)[:k]
+        assert sorted(freq[v] for v in heap_out) == sorted(top_counts)
+        assert sorted(freq[v] for v in common_out) == sorted(top_counts)
+
+
+def test_top_k_heap_order_is_canonical():
+    # Output is most-frequent-first, ties by value ascending — pinned exactly.
+    assert top_k_frequent([1, 1, 2, 2, 3], 3) == [1, 2, 3]
+    assert top_k_frequent([9, 9, 8, 8], 2) == [8, 9]
