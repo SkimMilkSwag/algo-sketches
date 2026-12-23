@@ -2561,3 +2561,61 @@ def test_count_pairs_matches_brute():
             1 for i in range(n) for j in range(i + 1, n) if arr[i] + arr[j] == t
         )
         assert count_pairs(arr, t) == brute, (arr, t)
+
+
+# --- Merge sort ------------------------------------------------------------------------------
+
+from solutions.merge_sort import merge_sort, merge_sort_in_place, merge  # noqa: E402
+
+
+def test_merge_known():
+    assert merge([1, 3, 5], [2, 4]) == [1, 2, 3, 4, 5]
+    assert merge([], [1]) == [1]
+    assert merge([1], []) == [1]
+    assert merge([], []) == []
+
+
+def test_merge_stability():
+    # Equal keys: the LEFT list's element comes out first.
+    left = [("a", 1), ("c", 1)]
+    right = [("b", 1), ("d", 1)]
+    assert merge(left, right) == [("a", 1), ("b", 1), ("c", 1), ("d", 1)]
+
+
+def test_merge_sort_known():
+    assert merge_sort([3, 1, 2]) == [1, 2, 3]
+    assert merge_sort([]) == []
+    assert merge_sort([1]) == [1]
+    assert merge_sort([2, 2, 1]) == [1, 2, 2]
+
+
+def test_merge_sort_in_place():
+    a = [5, 3, 3, 1]
+    buf = [0] * 4
+    merge_sort_in_place(a, buf)
+    assert a == [1, 3, 3, 5]
+    # Buffer allocated on demand when too short.
+    b = [9, 8]
+    merge_sort_in_place(b)
+    assert b == [8, 9]
+
+
+def test_merge_sort_random():
+    import random
+
+    rng = random.Random(71)
+    for _ in range(80):
+        n = rng.randint(0, 30)
+        arr = [rng.randint(-20, 20) for _ in range(n)]
+        assert merge_sort(arr) == sorted(arr)
+        work = list(arr)
+        merge_sort_in_place(work, [0] * max(n, 1))
+        assert work == sorted(arr)
+
+
+def test_merge_sort_stability_on_records():
+    # Sorting (key, tag) records by key must preserve tag order within keys.
+    recs = [("x", 0), ("w", 1), ("x", 2), ("w", 3)]
+    out = merge_sort(recs)
+    assert [t for _, t in out if _ == "x"] == [0, 2]
+    assert [t for k, t in out if k == "w"] == [1, 3]
