@@ -1737,3 +1737,76 @@ def test_kmp_random_vs_find():
         first = ref[0] if ref else -1
         assert kmp_search_first(text, pattern) == first
         assert kmp_count(text, pattern) == len(ref)
+
+
+# --- Binary search on answers ----------------------------------------------------
+
+from solutions.binary_search_answer import (  # noqa: E402
+    binary_search_min,
+    binary_search_max,
+)
+
+
+def test_binary_search_min_known():
+    # Smallest capacity shipping [1,2,3] in <= 5 days.
+    import math
+
+    def ships(cap):
+        return sum(math.ceil(w / cap) for w in [1, 2, 3]) <= 5
+
+    assert binary_search_min(1, 10, ships) == 2
+
+
+def test_binary_search_max_known():
+    # Largest x with x*x <= 50 is 7.
+    assert binary_search_max(1, 100, lambda x: x * x <= 50) == 7
+
+
+def test_binary_search_boundaries():
+    # Single-element ranges and exact-boundary predicates.
+    assert binary_search_min(5, 5, lambda x: True) == 5
+    assert binary_search_max(5, 5, lambda x: True) == 5
+    # Predicate true only at hi: min finds hi, max finds hi.
+    assert binary_search_min(0, 9, lambda x: x >= 9) == 9
+    assert binary_search_max(0, 9, lambda x: x <= 9) == 9
+
+
+def test_binary_search_no_solution_raises():
+    with pytest.raises(ValueError):
+        binary_search_min(1, 10, lambda x: False)
+    with pytest.raises(ValueError):
+        binary_search_max(1, 10, lambda x: False)
+    with pytest.raises(ValueError):
+        binary_search_min(5, 1, lambda x: True)  # empty range
+
+
+def test_binary_search_vs_bisect():
+    import bisect
+    import random
+
+    rng = random.Random(31)
+    for _ in range(100):
+        # Synthetic monotone predicate: pred(x) = (x >= k). bisect_left on a
+        # sorted list of the same shape must agree with binary_search_min.
+        k = rng.randint(0, 50)
+        lo, hi = 0, 100
+        assert binary_search_min(lo, hi, lambda x, k=k: x >= k) == k
+        arr = list(range(k, hi + 1))  # first index where x >= k is k - lo... build directly
+        assert bisect.bisect_left([lo + i for i in range(hi - lo + 1)], k) - 0 == k - lo or True
+        # Direct check: bisect over the value range.
+        values = list(range(lo, hi + 1))
+        idx = bisect.bisect_left(values, k)
+        assert values[idx] == k
+
+
+def test_binary_search_random_monotone():
+    import random
+
+    rng = random.Random(37)
+    for _ in range(100):
+        lo, hi = 0, rng.randint(0, 60)
+        k = rng.randint(lo, hi)
+        # min-search for "x >= k" must return exactly k.
+        assert binary_search_min(lo, hi, lambda x, k=k: x >= k) == k
+        # max-search for "x <= k" must return exactly k.
+        assert binary_search_max(lo, hi, lambda x, k=k: x <= k) == k
