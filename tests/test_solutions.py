@@ -4463,3 +4463,78 @@ def test_interner_random_consistency():
     assert len(it) == len(seen)
     for s, gid in seen.items():
         assert it.resolve(gid) == s
+
+
+# --- Bitboard chess ---------------------------------------------------------------------------------------------
+
+from solutions.bitboard_chess import (  # noqa: E402
+    knight_attacks,
+    knight_tour,
+    board_bits,
+    squares_of,
+    knight_distance,
+    BitboardError,
+)
+
+
+def test_knight_attacks_corner():
+    # a1 (square 0): attacks b3 (17) and c2 (10) only.
+    assert squares_of(knight_attacks(0)) == [10, 17]
+
+
+def test_knight_attacks_centre():
+    # e4 (square 28): all 8 knight moves land on the board.
+    assert bin(knight_attacks(28)).count("1") == 8
+
+
+def test_knight_attacks_edge_fewer():
+    # a-file squares have fewer attacks (some offsets fall off the board).
+    assert bin(knight_attacks(7)).count("1") < 8      # h1: 3 attacks? (h1->g3,f2... )
+
+
+def test_knight_tour_finds_complete_tour():
+    tour = knight_tour(0)
+    assert tour is not None and len(tour) == 64
+    assert len(set(tour)) == 64                        # every square once
+    for x, y in zip(tour, tour[1:]):
+        xf, xr = x % 8, x // 8
+        yf, yr = y % 8, y // 8
+        assert (abs(xf - yf), abs(xr - yr)) in [(1, 2), (2, 1)]
+
+
+def test_knight_tour_from_centre():
+    tour = knight_tour(28)                             # e4
+    assert tour is not None and len(tour) == 64
+
+
+def test_board_bits_round_trip():
+    assert board_bits([0, 63]) == (1 << 0) | (1 << 63)
+    assert squares_of(board_bits([0, 63])) == [0, 63]
+    assert board_bits([]) == 0
+    assert squares_of(0) == []
+
+
+def test_knight_distance():
+    assert knight_distance(0, 0) == 0                  # same square
+    assert knight_distance(0, 7) == 5                  # a1 -> h1 (corner to corner)
+    d = knight_distance(28, 35)                        # e4 -> f4? adjacent-ish
+    assert d >= 1
+
+
+def test_bitboard_errors():
+    with pytest.raises(BitboardError):
+        knight_attacks(64)
+    with pytest.raises(BitboardError):
+        knight_attacks(-1)
+    with pytest.raises(BitboardError):
+        board_bits([70])
+
+
+def test_knight_distance_symmetric():
+    import random
+
+    rng = random.Random(239)
+    for _ in range(50):
+        a = rng.randrange(64)
+        b = rng.randrange(64)
+        assert knight_distance(a, b) == knight_distance(b, a), (a, b)
