@@ -2838,3 +2838,71 @@ def test_alignment_consistent_random():
 def test_alignment_helper_rejects_bad_input():
     assert not alignment_is_consistent("abc", "abc", "ab", "abc")   # length mismatch
     assert not alignment_is_consistent("abc", "abd", "a-c", "a-d")  # both gaps
+
+
+# --- Streaming median (two heaps, explicit rule) ------------------------------------------------
+
+from solutions.median_stream import MedianStream, median_stream_brute  # noqa: E402
+
+
+def test_median_empty_and_single():
+    ms = MedianStream()
+    with pytest.raises(ValueError):
+        ms.median()
+    ms.push(5)
+    assert ms.median() == 5
+    assert len(ms) == 1
+    assert ms.median_or_none() == 5
+
+
+def test_median_known_sequence():
+    ms = MedianStream()
+    for x, want in [(5, 5), (2, 3.5), (8, 5), (1, 3.5), (9, 5)]:
+        ms.push(x)
+        assert ms.median() == want
+
+
+def test_median_invariant_and_ordering_hold():
+    import random
+
+    rng = random.Random(101)
+    for _ in range(80):
+        vals = [rng.randint(-50, 50) for _ in range(rng.randint(1, 40))]
+        ms = MedianStream()
+        meds = []
+        for v in vals:
+            ms.push(v)
+            meds.append(ms.median())
+            assert ms.invariant_holds()
+            assert ms.ordering_holds()
+        assert meds == median_stream_brute(vals), (vals, meds)
+
+
+def test_median_duplicates_and_negatives():
+    ms = MedianStream()
+    for x in [3, 3, -1, -1, 3]:
+        ms.push(x)
+    assert ms.median() == 3
+    assert len(ms) == 5
+
+
+def test_median_peek_helpers():
+    ms = MedianStream()
+    assert ms.low_top() is None and ms.high_top() is None
+    ms.push(10)
+    ms.push(2)
+    # low holds {2}, high holds {10}: median is low's top... wait, sizes 1 vs 1 -> midpoint.
+    assert ms.median() == 6
+    assert ms.low_top() == 2 and ms.high_top() == 10
+
+
+def test_median_sorted_and_reversed_streams():
+    fwd = list(range(1, 51))
+    ms = MedianStream()
+    for x in fwd:
+        ms.push(x)
+    assert ms.median() == 25.5
+    ms2 = MedianStream()
+    for x in reversed(fwd):
+        ms2.push(x)
+    assert ms2.median() == 25.5
