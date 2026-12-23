@@ -2362,3 +2362,78 @@ def test_lca_random_trees():
         for _ in range(30):
             u, v = rng.randrange(n), rng.randrange(n)
             assert bl.lca(u, v) == lca_naive(parents, u, v), (n, parents, u, v)
+
+
+# --- Chained hash map ----------------------------------------------------------------------
+
+from solutions.chained_hash_map import ChainedHashMap  # noqa: E402
+
+
+def test_chained_map_basic():
+    m = ChainedHashMap()
+    m.put("a", 1)
+    m.put("b", 2)
+    assert m["a"] == 1 and m.get("b") == 2
+    assert m.get("c") is None
+    assert "a" in m and "z" not in m
+    assert len(m) == 2
+    m.put("a", 99)
+    assert m["a"] == 99 and len(m) == 2
+
+
+def test_chained_map_remove():
+    m = ChainedHashMap()
+    m.put("x", 10)
+    assert m.remove("x") == 10
+    assert "x" not in m and len(m) == 0
+    with pytest.raises(KeyError):
+        m.remove("x")
+
+
+def test_chained_map_resize():
+    m = ChainedHashMap(capacity=2)
+    for i in range(50):
+        m.put(f"key{i}", i)
+    assert len(m) == 50
+    for i in range(50):
+        assert m[f"key{i}"] == i
+    assert m.stats()["buckets"] >= 64
+
+
+def test_chained_map_collisions_diagnostic():
+    m = ChainedHashMap(capacity=4)
+    for i in range(8):
+        m.put(i * 4, i)
+    chains = m.collisions()
+    assert max(chains) >= 2
+    assert sum(chains) == 8
+
+
+def test_chained_map_random_vs_dict():
+    import random
+
+    rng = random.Random(53)
+    for _ in range(60):
+        pairs = [(f"k{rng.randint(0, 40)}", rng.randint(0, 99)) for _ in range(rng.randint(1, 50))]
+        m = ChainedHashMap(capacity=rng.choice([2, 4, 8]))
+        ref = {}
+        for k, v in pairs:
+            m.put(k, v)
+            ref[k] = v
+        assert dict(m.items()) == ref
+        assert len(m) == len(ref)
+        doomed = [k for k in list(ref) if rng.random() < 0.5]
+        for k in doomed:
+            assert m.remove(k) == ref.pop(k)
+        assert dict(m.items()) == ref
+
+
+def test_chained_map_bucket_of():
+    m = ChainedHashMap(capacity=8)
+    b = m.bucket_of("anything")
+    assert 0 <= b < 8
+
+
+def test_chained_map_capacity_validation():
+    with pytest.raises(ValueError):
+        ChainedHashMap(capacity=0)
