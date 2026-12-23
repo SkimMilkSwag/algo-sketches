@@ -1268,3 +1268,60 @@ def test_shortest_path_reconstructs_real_edges():
     edge_set = {(u, v) for u, v, _ in edges}
     for a, b in zip(path, path[1:]):
         assert (a, b) in edge_set
+
+
+# --- Minimum window substring --------------------------------------------------
+
+from solutions.min_window import (  # noqa: E402
+    min_window,
+    min_window_indices,
+    min_window_brute,
+)
+
+
+def test_min_window_known():
+    # LeetCode 76 examples.
+    assert min_window("ADOBECODEBANC", "ABC") == "BANC"
+    assert min_window("a", "a") == "a"
+    assert min_window("a", "aa") == ""  # t has more a's than s can supply
+
+
+def test_min_window_empty_t_raises():
+    for fn in (min_window, min_window_indices, min_window_brute):
+        with pytest.raises(ValueError):
+            fn("abc", "")
+
+
+def test_min_window_indices_matches_string():
+    s, t = "ADOBECODEBANC", "ABC"
+    start, end = min_window_indices(s, t)
+    assert (start, end) == (9, 12)
+    assert s[start : end + 1] == min_window(s, t)
+    # unreachable: (-1, -1)
+    assert min_window_indices("abc", "z") == (-1, -1)
+
+
+def test_min_window_duplicates_matter():
+    # "aab" needs two a's — a window with one a is not covering.
+    assert min_window("xaaby", "aab") == "aab"
+    assert min_window("aaflflfl", "aal") == "aafl"  # both a's must be inside
+    assert min_window("aabbcde", "abd") == "abbcd"  # a, b AND d all covered
+
+
+def test_min_window_random_vs_brute():
+    import random
+    from collections import Counter as _C
+
+    rng = random.Random(23)
+    alphabet = "abcde"
+    for _ in range(120):
+        s = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 14)))
+        t = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 5)))
+        fast = min_window(s, t)
+        slow = min_window_brute(s, t)
+        assert len(fast) == len(slow), (s, t, fast, slow)
+        if not fast:
+            continue  # no covering window exists; both agree on ""
+        counts = _C(fast)
+        for ch in set(t):
+            assert counts[ch] >= t.count(ch), (s, t, fast)
