@@ -5271,3 +5271,43 @@ def test_two_sided_random_agreement():
         if cut <= hi:
             first, last = search_bounds(pred, lo, hi)
             assert first == max(cut, lo)
+
+
+# --- Topo sort extensions (levels, cycle report, is_dag) ----------------------------------------------------------
+
+from solutions.topo_sort import topological_levels, cycle_report, is_dag  # noqa: E402
+
+
+def test_topological_levels_parallel_batches():
+    edges = [(0, 1), (0, 2), (1, 3), (2, 3)]
+    levels, cycle_nodes = topological_levels(4, edges)
+    assert levels == [[0], [1, 2], [3]]       # 1 and 2 run in parallel
+    assert cycle_nodes == []
+
+
+def test_topological_levels_cycle_nodes():
+    edges = [(0, 1), (1, 2), (2, 0)]
+    levels, cycle_nodes = topological_levels(3, edges)
+    assert levels == []
+    assert cycle_nodes == [0, 1, 2]
+
+
+def test_topological_levels_free_node():
+    # Node 3 has no edges: it's in level 0 alongside the roots.
+    levels, _ = topological_levels(4, [(0, 1), (1, 2)])
+    assert levels[0] == [0, 3]                # sorted: 0 before 3
+
+
+def test_cycle_report_names_nodes():
+    assert cycle_report(3, [(0, 1), (1, 2), (2, 0)]) == [0, 1, 2]
+    assert cycle_report(4, [(0, 1), (1, 2), (2, 0)]) == [0, 1, 2]   # node 3 untouched
+
+
+def test_cycle_report_acyclic():
+    assert cycle_report(4, [(0, 1), (0, 2), (1, 3), (2, 3)]) is None
+
+
+def test_is_dag():
+    assert is_dag(4, [(0, 1), (0, 2), (1, 3), (2, 3)])
+    assert not is_dag(3, [(0, 1), (1, 0)])
+    assert is_dag(0, [])                      # empty graph is a DAG

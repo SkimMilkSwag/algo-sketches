@@ -11,9 +11,30 @@ smallest node id wins, so the same graph always yields the same ordering.
 That makes the function testable without comparing against an exact
 sequence (there can be many valid orderings); tests pin specific edges
 and the cycle case instead.
+
+EXTENDED (this revision adds three diagnostics on top of the original):
+
+  - ``topological_levels(n, edges)``: level-by-level Kahn — each "level" is
+    the set of nodes whose dependencies are ALL in earlier levels. The
+    parallel-execution view: everything in level 0 runs at once, level 1
+    waits for level 0, etc. Returns (levels, cycle_nodes); cycle_nodes are
+    the never-scheduled nodes (in or downstream of a cycle).
+
+  - ``cycle_report(n, edges)``: the nodes involved in a cycle, via DFS colour
+    marking (white/grey/black). None when acyclic. The error message users
+    want ("tasks 0, 1, 2 form a cycle") instead of an empty list.
+
+  - ``is_dag(n, edges)``: True/False wrapper — the common question.
 """
 
-__all__ = ["topological_sort", "TopoCycleError"]
+__all__ = [
+    "topological_sort",
+    "topological_sort_brute",
+    "topological_levels",
+    "cycle_report",
+    "is_dag",
+    "TopoCycleError",
+]
 
 
 class TopoCycleError(ValueError):
@@ -89,3 +110,81 @@ def topological_sort_brute(
         order.append(candidate)
         placed.add(candidate)
     return order
+
+
+def _adjacency(num_nodes: int, edges: list[tuple[int, int]]) -> list[list[int]]:
+    adj: list[list[int]] = [[] for _ in range(num_nodes)]
+    for u, v in edges:
+        adj[u].append(v)
+    return adj
+
+
+def topological_levels(
+    num_nodes: int, edges: list[tuple[int, int]]
+) -> tuple[list[list[int]], list[int]]:
+    """Level-by-level Kahn. Returns (levels, cycle_nodes). O(V + E).
+
+    levels[i] = nodes whose dependencies are ALL in levels < i — the parallel
+    execution batches (everything in a level can run at once). cycle_nodes =
+    nodes never scheduled (in or downstream of a cycle); empty for a DAG.
+    Each level is sorted for determinism.
+    """
+    adj = _adjacency(num_nodes, edges)
+    indegree = [0] * num_nodes
+    for u, v in edges:
+        indegree[v] += 1
+
+    current = [v for v in range(num_nodes) if indegree[v] == 0]
+    levels: list[list[int]] = []
+    while current:
+        levels.append(sorted(current))
+        nxt: list[int] = []
+        for v in current:
+            for w in adj[v]:
+                indegree[w] -= 1
+                if indegree[w] == 0:
+                    nxt.append(w)
+        current = nxt
+    cycle_nodes = [v for v in range(num_nodes) if indegree[v] > 0]
+    return levels, cycle_nodes
+
+
+def cycle_report(num_nodes: int, edges: list[tuple[int, int]]) -> list[int] | None:
+    """Nodes involved in a cycle (DFS colour marking). None when acyclic.
+
+    White = unvisited, grey = on the current DFS stack, black = done. An edge
+    into a GREY node closes a cycle; every grey node from that node's position
+    down the stack is "involved". The report lists all such nodes sorted — the
+    error message users actually want.
+    """
+    adj = _adjacency(num_nodes, edges)
+    WHITE, GREY, BLACK = 0, 1, 2
+    colour = [WHITE] * num_nodes
+    involved: set[int] = set()
+    stack: list[int] = []
+
+    def dfs(v: int) -> None:
+        colour[v] = GREY
+        stack.append(v)
+        for w in adj[v]:
+            if colour[w] == GREY:
+                idx = stack.index(w)
+                involved.update(stack[idx:])
+            elif colour[w] == WHITE:
+                dfs(w)
+        stack.pop()
+        colour[v] = BLACK
+
+    for v in range(num_nodes):
+        if colour[v] == WHITE:
+            dfs(v)
+    return sorted(involved) if involved else None
+
+
+def is_dag(num_nodes: int, edges: list[tuple[int, int]]) -> bool:
+    """True when the graph has no cycle. O(V + E)."""
+    try:
+        topological_sort(num_nodes, edges)
+        return True
+    except TopoCycleError:
+        return False
