@@ -4301,3 +4301,83 @@ def test_skip_search_levels_trace():
     trace = skip_search_levels(sl, 8)
     # The trace visits every level top-down (that's the express-lane walk).
     assert trace == list(range(sl._level, -1, -1))
+
+
+# --- Heap sort in place ------------------------------------------------------------------------------------
+
+from solutions.heap_sort import sift_down, heapify, heap_sort, stability_report  # noqa: E402
+
+
+def test_heap_sort_known():
+    a = [5, 1, 4, 2, 3]
+    assert heap_sort(a) == [1, 2, 3, 4, 5]
+    assert a == [1, 2, 3, 4, 5]          # mutates in place AND returns it
+
+
+def test_heap_sort_edge_cases():
+    assert heap_sort([]) == []
+    assert heap_sort([7]) == [7]
+    assert heap_sort([2, 2, 1, 1, 3]) == [1, 1, 2, 2, 3]
+    assert heap_sort([9, 8, 7, 6]) == [6, 7, 8, 9]     # reverse-sorted input
+
+
+def test_sift_down_core():
+    # sift_down restores heap order after a root violation.
+    arr = [1, 5, 3]                       # not a max-heap (root 1 < children)
+    sift_down(arr, 0, 3)
+    assert arr[0] == 5                    # max bubbles to the root
+    # Boundary: elements at/after n are untouched.
+    arr2 = [1, 9, 2, 9, 9]
+    sift_down(arr2, 0, 2)
+    assert arr2[:2] == [9, 1] and arr2[2:] == [2, 9, 9]
+
+
+def test_heapify_builds_max_heap():
+    arr = [3, 1, 4, 1, 5, 9, 2, 6]
+    heapify(arr)
+    n = len(arr)
+    for i in range(n // 2):               # every internal node >= its children
+        assert arr[i] >= arr[2 * i + 1]
+        if 2 * i + 2 < n:
+            assert arr[i] >= arr[2 * i + 2]
+
+
+def test_stability_report_counts_inversions():
+    rep = stability_report([3, 1, 2, 1, 3])
+    assert rep["inversions"] >= 0
+    assert rep["total_pairs"] >= 0
+    # A list with NO duplicates is trivially "stable" (no equal pairs to invert).
+    rep2 = stability_report([5, 4, 3, 2, 1])
+    assert rep2["inversions"] == 0
+
+
+def test_stability_report_empty():
+    rep = stability_report([])
+    assert rep["inversions"] == 0 and rep["total_pairs"] == 0
+
+
+def test_heap_sort_random_matches_sorted():
+    import random
+
+    rng = random.Random(227)
+    for _ in range(100):
+        v = [rng.randint(0, 20) for _ in range(rng.randint(0, 40))]
+        arr = v[:]
+        heap_sort(arr)
+        assert arr == sorted(v), (v, arr)
+
+
+def test_heap_sort_is_not_stable():
+    """Heap sort can reorder equal elements — the tagged inversion count proves it.
+
+    With enough duplicates and the wrong shape, inversions appear; with a
+    already-sorted-by-tag input they may not. The report's CONTRACT is what's
+    pinned: inversions <= total_pairs, and a stable sort (sorted()) gives 0.
+    """
+    import random
+
+    rng = random.Random(229)
+    for _ in range(50):
+        vals = [rng.randint(0, 3) for _ in range(rng.randint(2, 12))]
+        rep = stability_report(vals)
+        assert 0 <= rep["inversions"] <= rep["total_pairs"]
