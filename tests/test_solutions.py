@@ -4381,3 +4381,85 @@ def test_heap_sort_is_not_stable():
         vals = [rng.randint(0, 3) for _ in range(rng.randint(2, 12))]
         rep = stability_report(vals)
         assert 0 <= rep["inversions"] <= rep["total_pairs"]
+
+
+# --- String interner -------------------------------------------------------------------------------------------
+
+from solutions.string_interner import Interner, InternStats  # noqa: E402
+
+
+def test_interner_identity_semantics():
+    it = Interner()
+    a = it.intern("hello")
+    b = it.intern("hello")
+    c = it.intern("world")
+    assert a == b                       # same string -> same ID
+    assert a != c
+    assert it.identity_check(a, b)
+    assert not it.identity_check(a, c)
+
+
+def test_interner_resolve_round_trip():
+    it = Interner()
+    i = it.intern("round trip")
+    assert it.resolve(i) == "round trip"
+    with pytest.raises(IndexError):
+        it.resolve(99)
+
+
+def test_interner_stats_hit_rate():
+    it = Interner()
+    for _ in range(10):
+        it.intern("repeat")
+    it.intern("fresh")
+    s = it.stats()
+    assert isinstance(s, InternStats)
+    assert s.distinct == 2
+    assert s.total_interns == 11
+    # First "repeat" is a MISS (creates the ID); the next 9 are hits.
+    assert s.cache_hits == 9
+    assert s.cache_misses == 2
+    assert abs(s.hit_rate - 9 / 11) < 1e-9
+
+
+def test_interner_empty_stats():
+    it = Interner()
+    s = it.stats()
+    assert s.total_interns == 0 and s.hit_rate == 0.0
+
+
+def test_interner_batch_and_duplicates():
+    it = Interner()
+    ids = it.intern_batch(["x", "y", "x", "z", "y"])
+    assert ids[0] == ids[2]              # duplicates share IDs
+    assert ids[1] == ids[4]
+    assert len(set(ids)) == 3
+    assert len(it) == 3
+
+
+def test_interner_empty_string_and_unicode():
+    it = Interner()
+    e = it.intern("")
+    assert it.resolve(e) == ""
+    u = it.intern("héllo wörld")
+    assert it.resolve(u) == "héllo wörld"
+    assert it.intern("héllo wörld") == u
+
+
+def test_interner_random_consistency():
+    import random
+
+    rng = random.Random(233)
+    it = Interner()
+    pool = [f"s{i}" for i in range(20)]
+    seen: dict[str, int] = {}
+    for _ in range(200):
+        s = rng.choice(pool)
+        gid = it.intern(s)
+        if s in seen:
+            assert seen[s] == gid        # identity holds across calls
+        else:
+            seen[s] = gid
+    assert len(it) == len(seen)
+    for s, gid in seen.items():
+        assert it.resolve(gid) == s
