@@ -2069,3 +2069,71 @@ def test_stack_basics():
     with pytest.raises(IndexError):
         s.pop()
         s.pop()  # second pop on empty raises
+
+
+# --- Interval DP / polygon partitioning ----------------------------------------------
+
+from solutions.span_dp import (  # noqa: E402
+    span_dp,
+    polygon_partition,
+    catalan_triangulations,
+)
+
+
+def test_span_dp_generic():
+    # Generic use: "sum of sub-answers" combine — every split costs the same,
+    # so the table just accumulates. Pin the skeleton, not a problem.
+    table, best = span_dp(4, lambda i, j: 1.0, lambda l, r, s: l + r + s)
+    assert len(table) == 4 and len(table[0]) == 4
+    assert best > 0
+    # n <= 1 edge cases.
+    assert span_dp(0, lambda i, j: 0.0, lambda l, r, s: l + r) == ([], float("inf"))
+    t1, b1 = span_dp(1, lambda i, j: 5.0, lambda l, r, s: l + r)
+    assert t1 == [[5.0]] and b1 == 5.0
+
+
+def test_polygon_partition_square():
+    # A unit square triangulates into two right triangles, each costing
+    # 1 + 1 + sqrt(2); total 4 + 2*sqrt(2).
+    sq = [(0, 0), (1, 0), (1, 1), (0, 1)]
+    import math
+
+    assert math.isclose(polygon_partition(sq), 4 + 2 * math.sqrt(2))
+
+
+def test_polygon_partition_triangle():
+    t = [(0, 0), (3, 0), (0, 4)]
+    import math
+
+    expected = 3 + 4 + 5  # 3-4-5 triangle
+    assert math.isclose(polygon_partition(t), expected)
+
+
+def test_polygon_partition_degenerate():
+    assert polygon_partition([]) == float("inf")
+    assert polygon_partition([(0, 0)]) == float("inf")
+    assert polygon_partition([(0, 0), (1, 1)]) == float("inf")
+
+
+def test_polygon_partition_matches_catalan_brute():
+    import math
+    import random
+
+    rng = random.Random(13)
+    for _ in range(25):
+        n = rng.randint(3, 7)
+        pts = [
+            (math.cos(2 * math.pi * i / n + rng.random() * 0.1),
+             math.sin(2 * math.pi * i / n + rng.random() * 0.1))
+            for i in range(n)
+        ]
+        assert math.isclose(polygon_partition(pts), catalan_triangulations(pts), rel_tol=1e-9), (n, pts)
+
+
+def test_catalan_brute_enumerates():
+    # Pentagon: Catalan(3) = 5 triangulations; min cost must be <= any single
+    # fan's cost. Just pin that brute agrees with DP on a fixed pentagon.
+    import math
+
+    pts = [(0, 0), (2, 0), (3, 2), (1, 3), (-1, 1)]
+    assert math.isclose(polygon_partition(pts), catalan_triangulations(pts), rel_tol=1e-9)
