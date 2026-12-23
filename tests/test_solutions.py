@@ -3321,3 +3321,65 @@ def test_circular_queue_random_fifo_order():
                 popped.append(q.dequeue())
         # Whatever remains must be the tail of the push sequence.
         assert q.tolist() == pushed[len(popped):]
+
+
+# --- Indexed heap (decrease-key) --------------------------------------------------------------------
+
+from solutions.indexed_heap import IndexedHeap, dijkstra_indexed  # noqa: E402
+
+
+def test_indexed_heap_pop_order():
+    h = IndexedHeap()
+    for node, p in [(3, 5), (1, 2), (2, 9)]:
+        h.add(node, p)
+    assert len(h) == 3
+    assert h.pop_min() == 1
+    assert h.pop_min() == 3
+    assert h.pop_min() == 2
+    with pytest.raises(KeyError):
+        h.pop_min()
+
+
+def test_indexed_heap_decrease_key():
+    h = IndexedHeap()
+    h.add(0, 10)
+    h.add(1, 5)
+    h.decrease_key(0, 1)            # true decrease-key: sift up in place
+    assert h.peek_min() == 0
+    assert h.priority_of(0) == 1
+    with pytest.raises(KeyError):
+        h.decrease_key(99, 0)       # unknown node
+    with pytest.raises(ValueError):
+        h.decrease_key(0, 7)        # increase rejected
+
+
+def test_indexed_heap_membership():
+    h = IndexedHeap()
+    h.add(5, 1)
+    assert 5 in h and 6 not in h
+    h.pop_min()
+    assert 5 not in h
+
+
+def test_indexed_heap_dijkstra_matches_plain():
+    from solutions.dijkstra import dijkstra as plain_dijkstra
+
+    import random
+
+    rng = random.Random(151)
+    for _ in range(60):
+        n = rng.randint(2, 10)
+        es = [(u, v, rng.randint(1, 20)) for u in range(n) for v in range(u + 1, n) if rng.random() < 0.4]
+        src = rng.randrange(n)
+        assert dijkstra_indexed(n, es, src) == plain_dijkstra(n, es, src)[0], (n, es, src)
+
+
+def test_indexed_heap_dijkstra_unreachable():
+    # Directed graph: node 2 has no incoming edge from 0.
+    dist = dijkstra_indexed(3, [(0, 1, 5)], 0)
+    assert dist == {0: 0.0, 1: 5.0, 2: math.inf}
+
+
+def test_indexed_heap_edge_range_error():
+    with pytest.raises(ValueError):
+        dijkstra_indexed(2, [(0, 5, 1)], 0)
