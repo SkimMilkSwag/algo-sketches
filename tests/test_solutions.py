@@ -1325,3 +1325,76 @@ def test_min_window_random_vs_brute():
         counts = _C(fast)
         for ch in set(t):
             assert counts[ch] >= t.count(ch), (s, t, fast)
+
+
+# --- Sudoku -------------------------------------------------------------------
+
+from solutions.sudoku import (  # noqa: E402
+    solve_sudoku,
+    is_valid,
+    count_solutions,
+    SudokuError,
+)
+
+_SUDOKU_SOLUTION = (
+    "534678912"
+    "672195348"
+    "198342567"
+    "859761423"
+    "426853791"
+    "713924856"
+    "961537284"
+    "287419635"
+    "345286179"
+)
+
+
+def test_solve_sudoku_recovers_known_solution():
+    # Blank every cell whose (row + col) is even; the solver must recover the
+    # full grid from the remaining givens.
+    puzzle = "".join(
+        ch if ((i // 9) + (i % 9)) % 2 == 0 else "." for i, ch in enumerate(_SUDOKU_SOLUTION)
+    )
+    assert solve_sudoku(puzzle) == list(_SUDOKU_SOLUTION)
+
+
+def test_solve_sudoku_full_board():
+    # A complete valid board solves to itself.
+    assert solve_sudoku(_SUDOKU_SOLUTION) == list(_SUDOKU_SOLUTION)
+
+
+def test_solve_sudoku_single_blank():
+    cells = list(_SUDOKU_SOLUTION)
+    cells[40] = "."  # blank the centre cell
+    assert solve_sudoku(cells) == list(_SUDOKU_SOLUTION)
+
+
+def test_solve_sudoku_duplicate_raises():
+    with pytest.raises(SudokuError):
+        solve_sudoku("11" + "." * 79)
+
+
+def test_solve_sudoku_no_candidate_raises():
+    # Row 1 is missing only '3', but column 8 already holds a 3 elsewhere, so
+    # cell (1,8) has zero candidates — an honest "no completion" board.
+    b = list("123456789") + ["4", "5", "6", "7", "8", "9", "1", "2", "."] + ["."] * 63
+    b[18], b[19], b[20] = "7", "8", "9"
+    for r, d in zip(range(3, 9), [2, 3, 5, 6, 8, 9]):
+        b[9 * r] = str(d)
+    col8 = {2: "4", 3: "5", 4: "6", 5: "3", 6: "7", 7: "1", 8: "8"}
+    for r, d in col8.items():
+        b[9 * r + 8] = d
+    with pytest.raises(SudokuError):
+        solve_sudoku("".join(b))
+
+
+def test_count_solutions_empty_board():
+    # The empty board has many completions; the limit caps the search.
+    assert count_solutions("." * 81, limit=5) == 5
+    assert count_solutions("." * 81, limit=2) == 2
+
+
+def test_is_valid():
+    assert is_valid(_SUDOKU_SOLUTION)
+    assert not is_valid("11" + "." * 79)  # duplicate 1 in row 0
+    assert not is_valid("x" + "." * 80)   # bad character
