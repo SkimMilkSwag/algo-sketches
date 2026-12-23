@@ -4937,7 +4937,8 @@ def test_matches_all_sorted():
     # 'c?t' matches only 'cat' ('car' fails: t != r at the last position).
     assert trie_matches_all(t, "c?t") == ["cat"]
     assert trie_matches_all(t, "*og") == ["dog"]
-    assert set(trie_matches_all(t, "c*t")) == {"car", "cat"}   # star reaches both
+    assert set(trie_matches_all(t, "c*t")) == {"cat"}           # 'car' ends in r, not t
+    assert set(trie_matches_all(t, "*at")) == {"bat", "cat"}    # star reaches both -at words
 
 
 def test_wildcard_match_standalone():
