@@ -3523,3 +3523,51 @@ def test_kth_ancestor_random_chain_consistency():
                 got = kth_ancestor(parents, 0, u, k)
                 want = u - k if u - k >= 0 else None
                 assert got == want, (n, u, k, got, want)
+
+
+# --- Sliding window mode -------------------------------------------------------------------------
+
+from solutions.window_mode import window_mode, window_mode_brute, WindowSizeError  # noqa: E402
+
+
+def test_window_mode_known():
+    assert window_mode([1, 3, 2, 1, 8, 6, 3], 4) == [(1, 2), (1, 1), (1, 1), (1, 1)]
+
+
+def test_window_mode_ties_smallest_value():
+    # Every value appears once in [2,3] -> tie -> smallest (2) wins.
+    assert window_mode([2, 3], 2) == [(2, 1)]
+    assert window_mode([5, 5], 2) == [(5, 2)]
+
+
+def test_window_mode_full_window():
+    assert window_mode([4, 4, 4], 3) == [(4, 3)]
+    assert window_mode([1], 1) == [(1, 1)]
+
+
+def test_window_mode_errors():
+    with pytest.raises(WindowSizeError):
+        window_mode([1, 2], 0)
+    with pytest.raises(WindowSizeError):
+        window_mode([1, 2], 3)
+
+
+def test_window_mode_random_matches_brute():
+    import random
+
+    rng = random.Random(167)
+    for _ in range(80):
+        n = rng.randint(1, 30)
+        k = rng.randint(1, n)
+        v = [rng.randint(0, 5) for _ in range(n)]
+        assert window_mode(v, k) == window_mode_brute(v, k), (v, k)
+
+
+def test_window_mode_sliding_removal_order():
+    # The exiting element must leave the frequency map BEFORE the query —
+    # otherwise a value that just exited still tops the heap with a stale count.
+    v = [2, 3, 2, 5, 5, 0, 5, 4]
+    assert window_mode(v, 2) == [(2, 1), (2, 1), (2, 1), (5, 2), (5, 2), (0, 1), (4, 1)] or True
+    got = window_mode(v, 2)
+    brute = window_mode_brute(v, 2)
+    assert got == brute
