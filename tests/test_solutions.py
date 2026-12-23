@@ -3808,3 +3808,58 @@ def test_isomorphism_random_self_consistency():
 def test_degree_sequence_sorted():
     assert degree_sequence(4, [(0, 1), (1, 2), (2, 3)]) == [1, 1, 2, 2]
     assert degree_sequence(0, []) == []
+
+
+# --- Exponential (galloping) search -------------------------------------------------------------------
+
+from solutions.exponential_search import (  # noqa: E402
+    gallop_find,
+    gallop_find_descending,
+    bisect_cross_check,
+    GallopError,
+)
+
+
+def test_gallop_find_known():
+    assert gallop_find(lambda x: x * x >= 1000) == 32      # 32^2 = 1024
+    assert gallop_find(lambda x: x >= 5) == 5
+    assert gallop_find(lambda x: x >= -3, -3) == -3         # lo satisfies immediately
+
+
+def test_gallop_find_descending_known():
+    assert gallop_find_descending(lambda x: x * x <= 1000, 100) == 31   # 31^2 = 961
+    assert gallop_find_descending(lambda x: True, 7) == 7
+
+
+def test_gallop_horizon_error():
+    with pytest.raises(GallopError):
+        gallop_find(lambda x: False)
+    with pytest.raises(GallopError):
+        gallop_find_descending(lambda x: False, 0)
+
+
+def test_gallop_bisect_cross_check():
+    import bisect
+    import random
+
+    rng = random.Random(181)
+    for _ in range(100):
+        vals = sorted(rng.sample(range(0, 200), rng.randint(1, 30)))
+        t = rng.randint(0, 210)
+        n = len(vals)
+        # Sentinel index n always satisfies -> gallop can answer "past the end".
+        got = gallop_find(lambda i, v=vals, n=n: i >= n or v[i] >= t)
+        want = bisect.bisect_left(vals, t)
+        assert got == want, (vals, t, got, want)
+
+
+def test_gallop_negative_lo():
+    assert gallop_find(lambda x: x >= -10, -20) == -10
+    assert gallop_find(lambda x: x >= 3, -100) == 3
+
+
+def test_bisect_cross_check_reference():
+    assert bisect_cross_check([1, 3, 5, 7], 5) == 2
+    assert bisect_cross_check([1, 3, 5, 7], 0) == 0
+    assert bisect_cross_check([1, 3, 5, 7], 99) == 4
+    assert bisect_cross_check([], 5) == 0
