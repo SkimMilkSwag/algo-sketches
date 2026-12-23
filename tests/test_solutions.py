@@ -2498,3 +2498,66 @@ def test_top_k_heap_order_is_canonical():
     # Output is most-frequent-first, ties by value ascending — pinned exactly.
     assert top_k_frequent([1, 1, 2, 2, 3], 3) == [1, 2, 3]
     assert top_k_frequent([9, 9, 8, 8], 2) == [8, 9]
+
+
+# --- Two-sum variants ------------------------------------------------------------------------
+
+from solutions.two_sum_variants import (  # noqa: E402
+    two_sum_sorted,
+    two_sum_indices,
+    count_pairs,
+)
+
+
+def test_two_sum_sorted_known():
+    assert two_sum_sorted([2, 7, 11, 15], 9) == (2, 7)
+    assert two_sum_sorted([1, 2], 100) is None
+    assert two_sum_sorted([], 5) is None
+
+
+def test_two_sum_indices_known():
+    assert two_sum_indices([2, 7, 11, 15], 9) == (0, 1)
+    assert two_sum_indices([3, 3], 6) == (0, 1)
+    assert two_sum_indices([1, 2], 100) is None
+
+
+def test_two_sum_indices_earliest_wins():
+    # Duplicate values: the earliest index is recorded, so the pair uses it.
+    assert two_sum_indices([1, 1, 2], 3) == (0, 2)
+
+
+def test_count_pairs_duplicates():
+    assert count_pairs([1, 1, 1], 2) == 3
+    assert count_pairs([1, 2, 3], 100) == 0
+    assert count_pairs([], 0) == 0
+    assert count_pairs([0, 0, 0], 0) == 3
+
+
+def test_two_sum_variants_cross_check():
+    import random
+
+    rng = random.Random(61)
+    for _ in range(100):
+        n = rng.randint(0, 15)
+        arr = [rng.randint(-10, 10) for _ in range(n)]
+        t = rng.randint(-15, 15)
+        a = two_sum_sorted(arr, t)
+        b = two_sum_indices(arr, t)
+        assert (a is None) == (b is None), (arr, t)
+        if a is not None:
+            assert sum(a) == t
+            assert a[0] <= a[1]  # value-sorted pair
+
+
+def test_count_pairs_matches_brute():
+    import random
+
+    rng = random.Random(67)
+    for _ in range(80):
+        n = rng.randint(0, 12)
+        arr = [rng.randint(-5, 5) for _ in range(n)]
+        t = rng.randint(-8, 8)
+        brute = sum(
+            1 for i in range(n) for j in range(i + 1, n) if arr[i] + arr[j] == t
+        )
+        assert count_pairs(arr, t) == brute, (arr, t)
