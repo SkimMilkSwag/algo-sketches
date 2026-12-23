@@ -1881,3 +1881,59 @@ def test_segment_tree_random_vs_naive():
             r = rng.randrange(l, n)
             assert t.query_sum(l, r) == ref["sum"](l, r)
             assert tm.query_min(l, r) == ref["min"](l, r)
+
+
+# --- BFS shortest path ------------------------------------------------------------
+
+from solutions.bfs import (  # noqa: E402
+    bfs_distances,
+    bfs_path,
+    bfs_distances_brute,
+)
+
+
+def test_bfs_known_graph():
+    edges = [(0, 1), (1, 2), (2, 3), (0, 3)]
+    assert bfs_distances(4, edges, 0) == {0: 0, 1: 1, 3: 1, 2: 2}
+    assert bfs_path(4, edges, 0, 3) == [0, 3]          # direct edge wins
+    assert bfs_path(4, edges, 0, 2) == [0, 1, 2] or bfs_path(4, edges, 0, 2) == [0, 3, 2]
+    assert bfs_path(5, edges, 0, 4) is None            # unreachable
+
+
+def test_bfs_source_path():
+    assert bfs_path(3, [(0, 1)], 0, 0) == [0]
+
+
+def test_bfs_bounds():
+    with pytest.raises(ValueError):
+        bfs_distances(3, [], 5)
+    with pytest.raises(ValueError):
+        bfs_path(3, [(0, 9)], 0, 1)  # edge endpoint out of range
+
+
+def test_bfs_random_vs_brute():
+    import random
+
+    rng = random.Random(43)
+    for _ in range(60):
+        n = rng.randint(1, 12)
+        es = [(u, v) for u in range(n) for v in range(n) if u != v and rng.random() < 0.3]
+        s = rng.randrange(n)
+        assert bfs_distances(n, es, s) == bfs_distances_brute(n, es, s), (n, es, s)
+
+
+def test_bfs_path_is_real_walk():
+    # Every consecutive pair on the reconstructed path must be an edge.
+    edges = [(0, 1), (1, 2), (2, 4), (0, 3), (3, 4)]
+    path = bfs_path(5, edges, 0, 4)
+    assert path is not None and path[0] == 0 and path[-1] == 4
+    edge_set = set(edges)
+    for a, b in zip(path, path[1:]):
+        assert (a, b) in edge_set
+
+
+def test_bfs_disconnected():
+    edges = [(0, 1), (2, 3)]
+    d = bfs_distances(6, edges, 0)
+    assert set(d) == {0, 1}          # only the source's component
+    assert bfs_path(6, edges, 0, 5) is None
