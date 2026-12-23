@@ -1603,3 +1603,75 @@ def test_trie_contains_operator():
     t.insert("hello")
     assert "hello" in t
     assert "hell" not in t
+
+
+# --- Union-Find -----------------------------------------------------------------
+
+from solutions.union_find import UnionFind, union_find_naive  # noqa: E402
+
+
+def test_union_find_basic():
+    uf = UnionFind(5)
+    assert uf.union(0, 1)
+    assert uf.union(1, 2)
+    assert not uf.union(0, 2)          # already together
+    assert uf.connected(0, 2)
+    assert not uf.connected(0, 3)
+    assert uf.count() == 3
+    assert uf.groups() == [[0, 1, 2], [3], [4]]
+
+
+def test_union_find_bounds():
+    uf = UnionFind(3)
+    with pytest.raises(IndexError):
+        uf.find(3)
+    with pytest.raises(ValueError):
+        UnionFind(-1)
+
+
+def test_union_find_groups_after_merges():
+    uf = UnionFind(6)
+    uf.union(0, 1)
+    uf.union(2, 3)
+    uf.union(4, 5)
+    assert uf.count() == 3
+    uf.union(1, 4)  # merge two groups
+    assert uf.count() == 2
+    assert uf.connected(0, 5)
+    groups = uf.groups()
+    assert len(groups) == 2
+    assert all(len(g) >= 2 for g in groups)
+
+
+def test_union_find_random_vs_naive():
+    import random
+
+    rng = random.Random(17)
+    for _ in range(60):
+        n = rng.randint(1, 25)
+        uf = UnionFind(n)
+        naive = union_find_naive(n)
+        edges = [(rng.randrange(n), rng.randrange(n)) for _ in range(rng.randint(1, 40))]
+        for a, b in edges:
+            uf.union(a, b)
+            naive.union(a, b)
+        # Connectivity must agree for every pair after the same edge sequence.
+        for a in range(n):
+            for b in range(n):
+                assert uf.connected(a, b) == (naive._find_naive(a) == naive._find_naive(b)), (n, edges, a, b)
+
+
+def test_union_find_cycle_detection():
+    # Adding edges of a cycle: the last edge must report "already together".
+    uf = UnionFind(4)
+    assert uf.union(0, 1)
+    assert uf.union(1, 2)
+    assert uf.union(2, 3)
+    assert not uf.union(3, 0)  # closes the cycle — no merge happened
+    assert uf.count() == 1
+
+
+def test_union_find_empty():
+    uf = UnionFind(0)
+    assert uf.count() == 0
+    assert uf.groups() == []
