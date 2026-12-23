@@ -2906,3 +2906,51 @@ def test_median_sorted_and_reversed_streams():
     for x in reversed(fwd):
         ms2.push(x)
     assert ms2.median() == 25.5
+
+
+# --- Trie autocomplete -------------------------------------------------------------------------
+
+from solutions.autocomplete import Autocomplete, suggest_brute  # noqa: E402
+
+
+def test_autocomplete_known_ranking():
+    corpus = [("car", 5), ("cart", 3), ("carry", 3), ("card", 8), ("bars", 2), ("ban", 4)]
+    ac = Autocomplete(corpus)
+    # Frequency desc, ties alphabetical: card(8), car(5), carry/cart tie -> cart < carry.
+    assert ac.suggest("car") == ["card", "car", "carry", "cart"]
+    assert ac.suggest("ba") == ["ban", "bars"]
+    assert ac.suggest("z") == []
+
+
+def test_autocomplete_empty_prefix_and_k():
+    corpus = [("ab", 2), ("bc", 5)]
+    ac = Autocomplete(corpus)
+    assert ac.suggest("") == ["bc", "ab"]       # freq desc across the whole corpus
+    assert ac.suggest("b", 1) == ["bc"]          # k truncates
+
+
+def test_autocomplete_word_count():
+    corpus = [("car", 5), ("cart", 3), ("card", 8)]
+    ac = Autocomplete(corpus)
+    assert ac.word_count("car") == 3
+    assert ac.word_count("") == 3
+    assert ac.word_count("zzz") == 0
+
+
+def test_autocomplete_duplicate_words_use_max_freq():
+    corpus = [("x", 1), ("x", 4)]
+    ac = Autocomplete(corpus)
+    assert ac.suggest("x") == ["x"]
+    assert ac.word_count("x") == 1
+
+
+def test_autocomplete_random_matches_brute():
+    import random
+
+    rng = random.Random(103)
+    words = ["w" + str(i) for i in range(20)]
+    for _ in range(50):
+        c = [(w, rng.randint(1, 9)) for w in words[: rng.randint(1, 15)]]
+        a = Autocomplete(c)
+        p = rng.choice(["w", "w1", "w12", "zz"])
+        assert a.suggest(p, 3) == suggest_brute(c, p, 3), (c, p)
