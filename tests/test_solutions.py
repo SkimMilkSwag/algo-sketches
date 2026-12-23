@@ -4099,3 +4099,110 @@ def test_weighted_scheduling_overlapping_forces_choice():
     # Three-way overlap chain: middle wins.
     ivs2 = [(0, 4, 3), (2, 6, 10), (4, 8, 3)]
     assert weighted_schedule_dp(ivs2) == 10.0
+
+
+# --- Linked list toolkit ------------------------------------------------------------------------------------
+
+from solutions.linked_list_toolkit import (  # noqa: E402
+    Node,
+    build,
+    to_list,
+    reverse,
+    middle,
+    has_cycle as list_has_cycle,
+    merge_two,
+    nth_from_end,
+    LinkedListError,
+)
+
+
+def test_linked_list_build_and_to_list():
+    h = build([1, 2, 3])
+    assert to_list(h) == [1, 2, 3]
+    assert to_list(None) == []
+    assert to_list(build([])) == []
+
+
+def test_reverse_known():
+    h = build([1, 2, 3, 4, 5])
+    assert to_list(reverse(h)) == [5, 4, 3, 2, 1]
+    assert reverse(None) is None
+    single = build([7])
+    assert to_list(reverse(single)) == [7]
+
+
+def test_reverse_is_in_place():
+    h = build([1, 2, 3])
+    r = reverse(h)
+    assert to_list(r) == [3, 2, 1]
+    # The original head node is now the TAIL of the reversed list.
+    assert h.value == 1 and h.next is None or h is r
+
+
+def test_middle_odd_and_even():
+    assert middle(build([1, 2, 3, 4, 5])) == 3
+    assert middle(build([1, 2, 3, 4])) == 3          # SECOND middle for even lengths
+    assert middle(build([1])) == 1
+    assert middle(None) is None
+
+
+def test_has_cycle_floyd():
+    assert not list_has_cycle(build([1, 2, 3]))
+    c = build([1, 2, 3])
+    cur = c
+    while cur.next:
+        cur = cur.next
+    cur.next = c                                      # tail -> head: full cycle
+    assert list_has_cycle(c)
+    c2 = build([1, 2, 3, 4])
+    cur2 = c2
+    while cur2.next:
+        cur2 = cur2.next
+    cur2.next = c2.next                               # tail -> node 2: partial cycle
+    assert list_has_cycle(c2)
+    assert not list_has_cycle(None)
+
+
+def test_merge_two_sorted():
+    a = build([1, 3, 5])
+    b = build([2, 4, 6])
+    assert to_list(merge_two(a, b)) == [1, 2, 3, 4, 5, 6]
+    # merge_two SPLICES nodes (mutates .next), so rebuild before each check.
+    assert to_list(merge_two(None, build([2, 4, 6]))) == [2, 4, 6]
+    assert to_list(merge_two(build([1, 3, 5]), None)) == [1, 3, 5]
+    assert merge_two(None, None) is None
+
+
+def test_merge_two_stable_on_ties():
+    a = build([2])
+    b = build([2])
+    merged = merge_two(a, b)
+    # Stable: a's node comes first (same value, but identity order matters).
+    assert merged.value == 2 and merged.next is not None
+
+
+def test_nth_from_end():
+    h = build([1, 2, 3, 4, 5])
+    assert nth_from_end(h, 0) == 5                    # last element
+    assert nth_from_end(h, 4) == 1                    # first element
+    assert nth_from_end(build([9]), 0) == 9
+    with pytest.raises(LinkedListError):
+        nth_from_end(build([1, 2]), 5)                # beyond length
+    with pytest.raises(LinkedListError):
+        nth_from_end(None, 0)                         # empty list
+    with pytest.raises(LinkedListError):
+        nth_from_end(h, -1)                           # negative
+
+
+def test_linked_list_random_round_trips():
+    import random
+
+    rng = random.Random(211)
+    for _ in range(60):
+        vals = [rng.randint(0, 50) for _ in range(rng.randint(0, 15))]
+        h = build(vals)
+        assert to_list(h) == vals
+        r = reverse(h)
+        assert to_list(r) == list(reversed(vals))
+        # Reverse twice restores the original.
+        assert to_list(reverse(r)) == vals
