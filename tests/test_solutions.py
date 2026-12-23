@@ -4889,3 +4889,95 @@ def test_fermat_inverse_consistency():
         fermat = pow_mod(a, p - 2, p)
         euclid = mod_inverse(a, p)
         assert fermat == euclid, (a, p)
+
+
+# --- Wildcard trie ---------------------------------------------------------------------------------------------
+
+from solutions.wildcard_trie import WildcardTrie, wildcard_match, trie_matches_all  # noqa: E402
+
+
+def test_wildcard_question_mark():
+    t = WildcardTrie()
+    for w in ["cat", "car", "bat"]:
+        t.insert(w)
+    assert t.matches("c?t")                 # cat/car match; bat doesn't
+    assert not t.matches("b?t") is False    # bat matches b?t -> True
+
+
+def test_wildcard_star():
+    t = WildcardTrie()
+    for w in ["cat", "car", "bat", "dog"]:
+        t.insert(w)
+    assert t.matches("*t")                  # any word ending in t
+    assert t.matches("c*t")                 # cat/car
+    assert not t.matches("z*")              # nothing starts with z
+
+
+def test_wildcard_star_only():
+    t = WildcardTrie()
+    t.insert("anything")
+    assert t.matches("*")                   # star matches everything present
+
+
+def test_wildcard_empty_pattern():
+    t = WildcardTrie()
+    t.insert("")
+    t.insert("x")
+    assert t.matches("")                    # empty pattern matches the empty word
+    assert t.matches_all("") == [""]
+    t2 = WildcardTrie()
+    t2.insert("x")
+    assert t2.matches("") is False          # no empty word inserted
+
+
+def test_matches_all_sorted():
+    t = WildcardTrie()
+    for w in ["cat", "car", "bat", "dog"]:
+        t.insert(w)
+    assert trie_matches_all(t, "c?t") == ["car", "cat"]
+    assert trie_matches_all(t, "*og") == ["dog"]
+
+
+def test_wildcard_match_standalone():
+    assert wildcard_match("c?t", "cat")
+    assert not wildcard_match("c?t", "ct")          # ? needs exactly one char
+    assert wildcard_match("*og", "dog")
+    assert wildcard_match("a*b", "ab")              # star = zero chars
+    assert wildcard_match("a*b", "axxb")
+    assert wildcard_match("*", "")
+    assert not wildcard_match("?", "")              # ? needs a char, "" has none
+
+
+def test_wildcard_backtracking():
+    # The classic backtracking case: multiple stars, mismatch in the middle.
+    assert wildcard_match("*a*b*", "bab")           # star-a-star-b-star
+    assert not wildcard_match("*a*b", "ba")         # order matters
+    assert not wildcard_match("a?*?b", "ab")        # two ?s need two chars between a and b
+    assert wildcard_match("a??b", "axxb")           # two ?s over two chars
+
+
+def test_wildcard_random_agreement():
+    import random
+
+    rng = random.Random(277)
+    for _ in range(100):
+        word = "".join(rng.choice("abc") for _ in range(rng.randint(0, 6)))
+        pat = "".join(rng.choice("ab*?") for _ in range(rng.randint(0, 5)))
+        t = WildcardTrie()
+        t.insert(word)
+        assert t.matches(pat) == wildcard_match(pat, word), (pat, word)
+
+
+def test_wildcard_matches_all_agreement():
+    import random
+
+    rng = random.Random(281)
+    for _ in range(60):
+        words = ["".join(rng.choice("abc") for _ in range(rng.randint(1, 5))) for _ in range(6)]
+        t = WildcardTrie()
+        for w in set(words):                    # dedupe: the trie stores sets, matches_all lists each once
+            t.insert(w)
+        pat = "".join(rng.choice("ab*?") for _ in range(rng.randint(1, 4)))
+        got = t.matches_all(pat)
+        want = sorted({w for w in words if wildcard_match(pat, w)})
+        assert got == want, (pat, words, got, want)
