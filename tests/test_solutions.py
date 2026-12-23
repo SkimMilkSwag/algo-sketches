@@ -4206,3 +4206,98 @@ def test_linked_list_random_round_trips():
         assert to_list(r) == list(reversed(vals))
         # Reverse twice restores the original.
         assert to_list(reverse(r)) == vals
+
+
+# --- Skip list ---------------------------------------------------------------------------------------------
+
+from solutions.skip_list import SkipList, SkipNode, LevelHistogram, skip_search_levels  # noqa: E402
+
+
+def test_skip_list_insert_and_order():
+    sl = SkipList(seed=42)
+    for v in [5, 3, 8, 1, 9, 2, 7]:
+        sl.insert(v)
+    assert sl.to_list() == [1, 2, 3, 5, 7, 8, 9]
+    assert len(sl) == 7
+
+
+def test_skip_list_contains():
+    sl = SkipList(seed=42)
+    for v in [5, 3, 8]:
+        sl.insert(v)
+    assert sl.contains(5) and sl.contains(3) and sl.contains(8)
+    assert not sl.contains(4)
+    assert not sl.contains(100)
+
+
+def test_skip_list_empty():
+    sl = SkipList()
+    assert len(sl) == 0
+    assert sl.to_list() == []
+    assert not sl.contains("anything")
+    assert sl.min_level() == -1
+    assert sl.max_level() == -1
+
+
+def test_skip_list_duplicates_kept_in_order():
+    sl = SkipList(seed=7)
+    for v in [3, 1, 3, 1, 2]:
+        sl.insert(v)
+    assert sl.to_list() == [1, 1, 2, 3, 3]
+    assert len(sl) == 5
+
+
+def test_skip_list_level_histogram_geometric():
+    """Level counts decay geometrically: ~n/2 at level 0, ~n/4 at level 1..."""
+    sl = SkipList(seed=99)
+    n = 400
+    for i in range(n):
+        sl.insert(i)
+    h = sl.level_histogram()
+    assert isinstance(h, LevelHistogram)
+    counts = h.as_dict()
+    assert h[0] >= n // 4                       # most nodes at level 0
+    assert sum(counts.values()) == n            # every node counted exactly once
+    # Geometric decay with sampling slack: each level holds at most ~2x the
+    # next-higher level's count (small-sample noise, not a strict halving).
+    levels = sorted(counts)
+    for a, b in zip(levels, levels[1:]):
+        assert counts[b] <= max(3, 2 * counts[a])
+
+
+def test_skip_list_max_min_level():
+    sl = SkipList(seed=5)
+    for i in range(50):
+        sl.insert(i)
+    assert sl.min_level() == 0
+    assert sl.max_level() >= 0
+    # With 50 nodes at p=0.5, expect some node above level 2 with high probability.
+    assert sl.max_level() >= 1
+
+
+def test_skip_list_random_round_trip():
+    import random
+
+    rng = random.Random(223)
+    for trial in range(30):
+        s = SkipList(seed=trial)
+        vals = [rng.randint(0, 1000) for _ in range(rng.randint(0, 60))]
+        for v in vals:
+            s.insert(v)
+        assert s.to_list() == sorted(vals), (vals, s.to_list())
+        assert len(s) == len(vals)
+        unique = set(vals)
+        for v in unique:
+            assert s.contains(v)
+        for v in range(1001):
+            if v not in unique:
+                assert not s.contains(v)
+
+
+def test_skip_search_levels_trace():
+    sl = SkipList(seed=42)
+    for v in [5, 3, 8]:
+        sl.insert(v)
+    trace = skip_search_levels(sl, 8)
+    # The trace visits every level top-down (that's the express-lane walk).
+    assert trace == list(range(sl._level, -1, -1))
