@@ -1398,3 +1398,79 @@ def test_is_valid():
     assert is_valid(_SUDOKU_SOLUTION)
     assert not is_valid("11" + "." * 79)  # duplicate 1 in row 0
     assert not is_valid("x" + "." * 80)   # bad character
+
+
+# --- Fenwick tree --------------------------------------------------------------
+
+from solutions.fenwick import FenwickTree, fenwick_naive  # noqa: E402
+
+
+def test_fenwick_basic():
+    t = FenwickTree(5)
+    for i, v in enumerate([1, 2, 3, 4, 5]):
+        t.update(i, v)
+    assert t.prefix_sum(4) == 15
+    assert t.range_sum(1, 3) == 9  # 2+3+4
+    assert t.to_list() == [1, 2, 3, 4, 5]
+
+
+def test_fenwick_empty_and_single():
+    t0 = FenwickTree(0)
+    assert len(t0) == 0
+    with pytest.raises(IndexError):
+        t0.update(0, 1)
+    t1 = FenwickTree(1)
+    t1.update(0, 7)
+    assert t1.prefix_sum(0) == 7
+    assert t1.range_sum(0, 0) == 7
+
+
+def test_fenwick_negative_deltas():
+    t = FenwickTree(3)
+    t.update(0, 10)
+    t.update(1, 5)
+    assert t.prefix_sum(1) == 15
+    t.update(1, -5)  # undo
+    assert t.prefix_sum(1) == 10
+    assert t.range_sum(0, 2) == 10
+
+
+def test_fenwick_bounds():
+    t = FenwickTree(3)
+    with pytest.raises(IndexError):
+        t.update(3, 1)
+    with pytest.raises(IndexError):
+        t.prefix_sum(-1)
+    with pytest.raises(ValueError):
+        t.range_sum(2, 1)  # l > r
+
+
+def test_fenwick_random_vs_naive():
+    import random
+
+    rng = random.Random(3)
+    for _ in range(60):
+        n = rng.randint(1, 30)
+        vals = [rng.randint(-9, 9) for _ in range(n)]
+        t = FenwickTree(n)
+        for i, v in enumerate(vals):
+            t.update(i, v)
+        naive = fenwick_naive(vals)
+        assert [t.prefix_sum(i) for i in range(n)] == naive
+        # Random range queries must match the naive slice sums.
+        for _ in range(10):
+            l = rng.randrange(n)
+            r = rng.randrange(l, n)
+            assert t.range_sum(l, r) == sum(vals[l : r + 1])
+
+
+def test_fenwick_update_then_query():
+    # Interleaved updates and queries: the tree must reflect every update.
+    t = FenwickTree(4)
+    t.update(0, 1)
+    assert t.prefix_sum(0) == 1
+    t.update(2, 5)
+    assert t.range_sum(0, 2) == 6
+    t.update(0, -1)
+    assert t.prefix_sum(0) == 0
+    assert t.range_sum(0, 3) == 5
