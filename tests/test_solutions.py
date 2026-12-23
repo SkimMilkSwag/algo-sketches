@@ -2244,3 +2244,64 @@ def test_sliding_max_indices_consistent():
         assert len(idx) == len(vals)
         for i, v in zip(idx, vals):
             assert arr[i] == v
+
+
+# --- Heap k-way merge --------------------------------------------------------------------
+
+from solutions.kway_merge import (  # noqa: E402
+    kway_merge,
+    kway_merge_with_source,
+    kway_merge_brute,
+)
+
+
+def test_kway_merge_known():
+    assert kway_merge([[1, 4, 5], [1, 3, 9], [2, 6]]) == [1, 1, 2, 3, 4, 5, 6, 9]
+
+
+def test_kway_merge_stable_ties():
+    # Equal values come out in list order (earlier list first).
+    assert kway_merge_with_source([[1, 4], [1, 3]]) == [(1, 0), (1, 1), (3, 1), (4, 0)]
+
+
+def test_kway_merge_degenerate():
+    assert kway_merge([]) == []
+    assert kway_merge([[], []]) == []
+    assert kway_merge([[5]]) == [5]
+    assert kway_merge([[], [1], []]) == [1]
+
+
+def test_kway_merge_random_vs_brute():
+    import random
+
+    rng = random.Random(37)
+    for _ in range(100):
+        k = rng.randint(0, 6)
+        lists = [sorted(rng.randint(-20, 20) for _ in range(rng.randint(0, 8))) for _ in range(k)]
+        assert kway_merge(lists) == kway_merge_brute(lists), lists
+
+
+def test_kway_merge_output_is_sorted():
+    import random
+
+    rng = random.Random(41)
+    for _ in range(60):
+        k = rng.randint(1, 5)
+        lists = [sorted(rng.randint(-9, 9) for _ in range(rng.randint(1, 6))) for _ in range(k)]
+        out = kway_merge(lists)
+        assert out == sorted(out)
+        # Multiset preserved.
+        from collections import Counter
+
+        total = Counter()
+        for lst in lists:
+            total.update(lst)
+        assert Counter(out) == total
+
+
+def test_kway_merge_with_source_provenance():
+    pairs = kway_merge_with_source([[1, 3], [2, 4]])
+    values = [v for v, _ in pairs]
+    assert values == [1, 2, 3, 4]
+    for v, li in pairs:
+        assert v in [[1, 3], [2, 4]][li]
