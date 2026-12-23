@@ -1810,3 +1810,74 @@ def test_binary_search_random_monotone():
         assert binary_search_min(lo, hi, lambda x, k=k: x >= k) == k
         # max-search for "x <= k" must return exactly k.
         assert binary_search_max(lo, hi, lambda x, k=k: x <= k) == k
+
+
+# --- Segment tree ----------------------------------------------------------------
+
+from solutions.segment_tree import SegmentTree, segment_naive  # noqa: E402
+
+
+def test_segment_tree_sum():
+    t = SegmentTree([1, 3, 5, 7, 9])
+    assert t.query_sum(1, 3) == 15
+    assert t.query_sum(0, 4) == 25
+    assert t.query_sum(2, 2) == 5
+    t.update(2, 0)
+    assert t.query_sum(1, 3) == 10
+    assert t.to_list() == [1, 3, 0, 7, 9]
+
+
+def test_segment_tree_min():
+    t = SegmentTree([4, 2, 8, 1, 6], mode="min")
+    assert t.query_min(0, 4) == 1
+    assert t.query_min(1, 3) == 1
+    assert t.query_min(3, 3) == 1
+    t.update(3, 10)
+    assert t.query_min(0, 4) == 2
+
+
+def test_segment_tree_single_element():
+    t = SegmentTree([5])
+    assert t.query_sum(0, 0) == 5
+    assert t.query_min(0, 0) == 5
+    t.update(0, -3)
+    assert t.query_sum(0, 0) == -3
+
+
+def test_segment_tree_bounds():
+    t = SegmentTree([1, 2])
+    with pytest.raises(IndexError):
+        t.update(2, 1)
+    with pytest.raises(ValueError):
+        t.query_sum(1, 0)  # l > r
+    with pytest.raises(ValueError):
+        SegmentTree([1], mode="max")
+
+
+def test_segment_tree_random_vs_naive():
+    import random
+
+    rng = random.Random(41)
+    for _ in range(60):
+        n = rng.randint(1, 30)
+        vals = [rng.randint(-9, 9) for _ in range(n)]
+        t = SegmentTree(vals)
+        tm = SegmentTree(vals, mode="min")
+        ref = segment_naive(vals)
+        # Query before any update.
+        for _ in range(8):
+            l = rng.randrange(n)
+            r = rng.randrange(l, n)
+            assert t.query_sum(l, r) == ref["sum"](l, r)
+            assert tm.query_min(l, r) == ref["min"](l, r)
+        # Update, then re-query: tree must reflect the change immediately.
+        i = rng.randrange(n)
+        new = rng.randint(-9, 9)
+        t.update(i, new)
+        tm.update(i, new)
+        vals[i] = new
+        for _ in range(8):
+            l = rng.randrange(n)
+            r = rng.randrange(l, n)
+            assert t.query_sum(l, r) == ref["sum"](l, r)
+            assert tm.query_min(l, r) == ref["min"](l, r)
