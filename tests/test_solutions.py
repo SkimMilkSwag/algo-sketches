@@ -1140,3 +1140,58 @@ def test_maximum_subarray_ties_break_earliest():
     arr2 = [3, -5, 3]  # both single elements sum to 3; earliest wins
     s2, i2, j2 = maximum_subarray_indices(arr2)
     assert (s2, i2, j2) == (3, 0, 0)
+
+
+# --- N-Queens ---------------------------------------------------------------
+
+from solutions.n_queens import (  # noqa: E402
+    count_queens,
+    solve_queens,
+    boards_to_strings,
+    n_queens_brute,
+)
+
+
+def test_count_queens_known_values():
+    # OEIS A000170: the classic sequence.
+    assert [count_queens(n) for n in range(1, 9)] == [1, 0, 0, 2, 10, 4, 40, 92]
+
+
+def test_count_queens_invalid():
+    with pytest.raises(ValueError):
+        count_queens(0)
+
+
+def test_solve_queens_matches_brute():
+    # The bitmask search must produce exactly the same solution sets as the
+    # n^n brute reference, for every small n.
+    for n in range(1, 8):
+        assert sorted(solve_queens(n)) == sorted(n_queens_brute(n)), n
+
+
+def test_solve_queens_boards_are_safe():
+    # Every returned board: one queen per row/column, no diagonal attacks.
+    for board in solve_queens(6):
+        assert len(board) == 6
+        assert len(set(board)) == 6
+        for i, ci in enumerate(board):
+            for j, cj in enumerate(board):
+                if i != j:
+                    assert abs(ci - cj) != abs(i - j), (board, i, j)
+
+
+def test_boards_to_strings_renders():
+    boards = solve_queens(4)
+    rendered = boards_to_strings(boards)
+    assert len(rendered) == 2
+    grid = rendered[0]
+    assert len(grid) == 4
+    for row in grid:
+        assert len(row) == 4
+        assert row.count("Q") == 1
+        assert set(row) <= {"Q", "."}
+
+
+def test_n_queens_brute_invalid():
+    with pytest.raises(ValueError):
+        n_queens_brute(0)
