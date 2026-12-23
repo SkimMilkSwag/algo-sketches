@@ -2708,3 +2708,76 @@ def test_bst_empty():
     assert t.height() == 0
     assert t.is_balanced()
     assert t.remove(1) is False
+# --- Graph DFS --------------------------------------------------------------------------------
+
+from solutions.graph_dfs import (  # noqa: E402
+    connected_components,
+    has_cycle,
+    dfs_iterative,
+    dfs_recursive,
+)
+
+
+def test_connected_components_known():
+    edges = [(0, 1), (1, 2), (3, 4)]
+    assert connected_components(6, edges) == [[0, 1, 2], [3, 4], [5]]
+
+
+def test_connected_components_empty():
+    assert connected_components(0, []) == []
+    assert connected_components(3, []) == [[0], [1], [2]]
+
+
+def test_has_cycle_known():
+    assert has_cycle(4, [(0, 1), (1, 2), (2, 0)])
+    assert not has_cycle(4, [(0, 1), (1, 2), (2, 3)])
+    assert has_cycle(3, [(0, 0)])
+    assert has_cycle(2, [(0, 1), (1, 0)])
+
+
+def test_has_cycle_disconnected():
+    assert has_cycle(5, [(0, 1), (2, 3), (3, 4), (4, 2)])
+
+
+def test_dfs_traversals_agree():
+    edges = [(0, 1), (1, 2), (3, 4)]
+    assert dfs_iterative(5, edges, 0) == dfs_recursive(5, edges, 0) == [0, 1, 2]
+    assert dfs_iterative(5, edges, 3) == [3, 4]
+
+
+def test_dfs_bounds():
+    with pytest.raises(IndexError):
+        dfs_iterative(3, [], 5)
+    with pytest.raises(ValueError):
+        connected_components(2, [(0, 5)])
+
+
+def test_dfs_random_components_cover_all_nodes():
+    import random
+
+    rng = random.Random(79)
+    for _ in range(80):
+        n = rng.randint(1, 12)
+        es = [(u, v) for u in range(n) for v in range(u + 1, n) if rng.random() < 0.3]
+        comps = connected_components(n, es)
+        flat = sorted(x for c in comps for x in c)
+        assert flat == list(range(n))
+        assert all(c == sorted(c) for c in comps)
+        seen = set()
+        for c in comps:
+            assert not (seen & set(c))
+            seen |= set(c)
+
+
+def test_dfs_cycle_self_consistency():
+    import random
+
+    rng = random.Random(83)
+    for _ in range(60):
+        n = rng.randint(2, 10)
+        es = [(u, rng.randrange(u)) for u in range(1, n)]
+        assert not has_cycle(n, es)
+        extra = (rng.randrange(n), rng.randrange(n))
+        if extra[0] != extra[1] and extra not in es and (extra[1], extra[0]) not in es:
+            es.append(extra)
+            assert has_cycle(n, es)
