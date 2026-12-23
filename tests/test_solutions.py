@@ -2190,3 +2190,57 @@ def test_wait_days_matches_next_greater():
         idx = next_greater(temps)
         expected = [(i - pos) if i != -1 else 0 for pos, i in enumerate(idx)]
         assert wait_days(temps) == expected
+
+
+# --- Sliding window maximum -------------------------------------------------------------
+
+from solutions.sliding_max import (  # noqa: E402
+    sliding_max,
+    sliding_max_indices,
+    sliding_max_brute,
+)
+
+
+def test_sliding_max_known():
+    assert sliding_max([1, 3, -1, -3, 5, 3, 6, 7], 3) == [3, 3, 5, 5, 6, 7]
+    assert sliding_max([1], 1) == [1]
+
+
+def test_sliding_max_degenerate():
+    assert sliding_max([], 3) == []
+    assert sliding_max([1, 2], 0) == []
+    assert sliding_max([1, 2], -1) == []
+    # k == n: one window, the whole array.
+    assert sliding_max([3, 1, 2], 3) == [3]
+
+
+def test_sliding_max_indices_ties_latest():
+    # The deque's <= back-pop makes the LATEST equal value win ties.
+    assert sliding_max_indices([2, 2, 2], 2) == [1, 2]
+
+
+def test_sliding_max_random_vs_brute():
+    import random
+
+    rng = random.Random(29)
+    for _ in range(120):
+        n = rng.randint(1, 25)
+        k = rng.randint(1, n)
+        arr = [rng.randint(-10, 10) for _ in range(n)]
+        assert sliding_max(arr, k) == sliding_max_brute(arr, k), (arr, k)
+
+
+def test_sliding_max_indices_consistent():
+    # Every reported index must hold the window's maximum value.
+    import random
+
+    rng = random.Random(31)
+    for _ in range(80):
+        n = rng.randint(1, 20)
+        k = rng.randint(1, n)
+        arr = [rng.randint(-5, 5) for _ in range(n)]
+        idx = sliding_max_indices(arr, k)
+        vals = sliding_max(arr, k)
+        assert len(idx) == len(vals)
+        for i, v in zip(idx, vals):
+            assert arr[i] == v
