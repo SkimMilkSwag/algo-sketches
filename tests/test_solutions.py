@@ -1,3 +1,4 @@
+import math
 import os, sys
 import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -1195,3 +1196,75 @@ def test_boards_to_strings_renders():
 def test_n_queens_brute_invalid():
     with pytest.raises(ValueError):
         n_queens_brute(0)
+
+
+# --- Dijkstra ----------------------------------------------------------------
+
+from solutions.dijkstra import (  # noqa: E402
+    dijkstra,
+    shortest_path,
+    bellman_ford,
+)
+
+
+def test_dijkstra_known_graph():
+    # Classic textbook graph; distances and the reconstructed path are pinned.
+    edges = [(0, 1, 7), (0, 2, 9), (1, 2, 10), (2, 3, 15), (1, 3, 2), (3, 4, 11)]
+    distances, predecessors = dijkstra(5, edges, 0)
+    assert distances == {0: 0.0, 1: 7.0, 2: 9.0, 3: 9.0, 4: 20.0}
+    assert shortest_path(predecessors, 4) == [0, 1, 3, 4]
+
+
+def test_dijkstra_unreachable_nodes():
+    distances, predecessors = dijkstra(4, [(0, 1, 5)], 0)
+    assert distances[0] == 0.0 and distances[1] == 5.0
+    assert math.isinf(distances[2]) and math.isinf(distances[3])
+    assert shortest_path(predecessors, 2) is None
+
+
+def test_dijkstra_source_out_of_range():
+    with pytest.raises(ValueError):
+        dijkstra(3, [], 7)
+
+
+def test_dijkstra_negative_edge_matches_bellman_ford():
+    # Dijkstra still gives the right answer here (no negative cycle), and the
+    # Bellman-Ford reference agrees — the cross-check is the point.
+    edges = [(0, 1, 4), (0, 2, 5), (1, 2, -2), (2, 3, 3)]
+    distances, _ = dijkstra(4, edges, 0)
+    assert distances == bellman_ford(4, edges, 0)
+
+
+def test_dijkstra_negative_cycle_raises_in_bellman_ford():
+    edges = [(0, 1, 1), (1, 2, -3), (2, 1, 1)]  # 1 -> 2 -> 1 costs -2
+    with pytest.raises(ValueError):
+        bellman_ford(3, edges, 0)
+
+
+def test_dijkstra_random_vs_bellman_ford():
+    import random
+
+    rng = random.Random(7)
+    for _ in range(80):
+        n = rng.randint(2, 9)
+        edges = []
+        for u in range(n):
+            for v in range(n):
+                if u != v and rng.random() < 0.4:
+                    edges.append((u, v, float(rng.randint(1, 20))))
+        source = rng.randrange(n)
+        got, _ = dijkstra(n, edges, source)
+        want = bellman_ford(n, edges, source)
+        for node in range(n):
+            assert math.isclose(got[node], want[node], rel_tol=1e-9), (n, edges, source, node)
+
+
+def test_shortest_path_reconstructs_real_edges():
+    # Every consecutive pair on the reconstructed path must be an actual edge.
+    edges = [(0, 1, 2), (1, 3, 5), (0, 2, 1), (2, 3, 1)]
+    _, predecessors = dijkstra(4, edges, 0)
+    path = shortest_path(predecessors, 3)
+    assert path is not None and path[0] == 0 and path[-1] == 3
+    edge_set = {(u, v) for u, v, _ in edges}
+    for a, b in zip(path, path[1:]):
+        assert (a, b) in edge_set
