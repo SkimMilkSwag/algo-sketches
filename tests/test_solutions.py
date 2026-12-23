@@ -5119,3 +5119,77 @@ def test_chain_order_five_matrices():
     dp = chain_order_dp(dims)
     brute = chain_order_brute(dims)
     assert dp[0] == brute[0]
+
+
+# --- Size-weighted DSU -------------------------------------------------------------------------------------------
+
+from solutions.size_dsu import SizeDSU, SizeError  # noqa: E402
+
+
+def test_size_dsu_basic():
+    d = SizeDSU(6)
+    assert d.component_count() == 6
+    d.union(0, 1)
+    d.union(1, 2)
+    assert d.connected(0, 2)
+    assert d.size_of(0) == 3                 # membership count, not rank
+    assert d.largest_component() == 3
+
+
+def test_size_dsu_census():
+    d = SizeDSU(6)
+    d.union(0, 1)
+    d.union(1, 2)
+    d.union(3, 4)
+    census = d.component_census()
+    assert census == {0: 3, 3: 2, 5: 1}      # roots map to real sizes
+
+
+def test_size_dsu_union_by_size_tie():
+    # Tie (equal sizes): b attaches under a — deterministic, pinned.
+    d = SizeDSU(4)
+    d.union(0, 1)                            # {0,1} size 2, root 0
+    d.union(2, 3)                            # {2,3} size 2, root 2
+    assert d.find(0) == 0 and d.find(2) == 2
+    d.union(0, 2)                            # tie: 2 under 0 (a stays root)
+    assert d.find(2) == 0
+    assert d.size_of(0) == 4
+
+
+def test_size_dsu_smaller_attaches():
+    d = SizeDSU(6)
+    d.union(0, 1)                            # {0,1} size 2, root 0
+    d.union(2, 3)
+    d.union(4, 5)
+    # {0,1} (size 2) vs singleton {2} (size 1): smaller attaches under larger,
+    # so 2's root attaches under 0 — root stays 0, size grows to 3.
+    d.union(0, 2)
+    assert d.find(2) == 0
+    assert d.size_of(0) == 3
+    # Reverse direction: union(2, 0) — a=2 (size 1... now part of {0,1,2}), 
+    # same component, no-op. Pin the no-op.
+    assert d.union(2, 0) is False
+
+
+def test_size_dsu_errors():
+    with pytest.raises(SizeError):
+        SizeDSU(-1)
+    with pytest.raises(SizeError):
+        SizeDSU(3).find(5)
+
+
+def test_size_dsu_random_census_consistency():
+    import random
+
+    rng = random.Random(307)
+    for _ in range(60):
+        n = rng.randint(1, 20)
+        d = SizeDSU(n)
+        for _ in range(rng.randint(0, n)):
+            d.union(rng.randrange(n), rng.randrange(n))
+        census = d.component_census()
+        # Census sizes must sum to n and every size >= 1.
+        assert sum(census.values()) == n
+        assert all(s >= 1 for s in census.values())
+        assert len(census) == d.component_count()
+        assert d.largest_component() == max(census.values())
