@@ -4617,3 +4617,95 @@ def test_rabin_karp_long_text_performance():
     got = rabin_karp(pat, text)
     assert got == rabin_karp_brute(pat, text)
     assert len(got) >= 1                         # at least one occurrence found
+
+
+# --- Rollback DSU ---------------------------------------------------------------------------------------------
+
+from solutions.rollback_dsu import RollbackDSU, UndoToken, RollbackError  # noqa: E402
+
+
+def test_rollback_dsu_basic_union():
+    d = RollbackDSU(5)
+    assert d.component_count() == 5
+    assert d.union(0, 1) is True
+    assert d.connected(0, 1)
+    assert not d.connected(0, 2)
+    assert d.component_count() == 4
+    assert d.union(0, 1) is False        # already connected
+    assert d.component_count() == 4
+
+
+def test_rollback_dsu_snapshot_and_restore():
+    d = RollbackDSU(6)
+    t0 = d.snapshot()
+    d.union(0, 1)
+    d.union(2, 3)
+    assert d.component_count() == 4
+    t1 = d.snapshot()
+    d.union(0, 2)                        # merge the two pairs
+    assert d.component_count() == 3
+    undone = d.rollback(t1)
+    assert undone == 1
+    assert d.component_count() == 4
+    assert not d.connected(0, 2)         # the post-t1 union is gone
+    assert d.connected(0, 1)             # pre-t1 unions survive
+
+
+def test_rollback_dsu_full_restore():
+    d = RollbackDSU(5)
+    t0 = d.snapshot()
+    for a, b in [(0, 1), (2, 3), (0, 2), (4, 0)]:
+        d.union(a, b)
+    assert d.component_count() == 1
+    d.rollback(t0)
+    assert d.component_count() == 5
+    assert d.size_of(0) == 1             # every set is a singleton again
+    for x in range(5):
+        assert d.find(x) == x
+
+
+def test_rollback_dsu_idempotent():
+    d = RollbackDSU(4)
+    t = d.snapshot()
+    d.union(0, 1)
+    assert d.rollback(t) == 1
+    assert d.rollback(t) == 0            # second rollback: nothing to undo
+    assert d.component_count() == 4
+
+
+def test_rollback_dsu_token_error():
+    d = RollbackDSU(3)
+    with pytest.raises(RollbackError):
+        d.rollback(UndoToken(99))        # token beyond the log
+    with pytest.raises(RollbackError):
+        d.find(7)                        # out-of-range element
+
+
+def test_rollback_dsu_rank_bump_reversed():
+    # Union by rank bumps the parent's rank on ties; rollback must un-bump it.
+    d = RollbackDSU(4)
+    t = d.snapshot()
+    d.union(0, 1)                        # tie: 0 becomes parent, rank[0] 0 -> 1
+    assert d._rank[d.find(0)] == 1
+    d.rollback(t)
+    assert d._rank[0] == 0               # un-bumped exactly
+
+
+def test_rollback_dsu_random_round_trips():
+    import random
+
+    rng = random.Random(257)
+    for _ in range(60):
+        n = rng.randint(2, 12)
+        d = RollbackDSU(n)
+        tokens: list[UndoToken] = [d.snapshot()]
+        state_counts = [d.component_count()]
+        for _ in range(30):
+            a, b = rng.randrange(n), rng.randrange(n)
+            d.union(a, b)
+            tokens.append(d.snapshot())
+            state_counts.append(d.component_count())
+        # Roll back to each token in reverse: state must match the snapshot.
+        for tok, want in zip(reversed(tokens), reversed(state_counts)):
+            d.rollback(tok)
+            assert d.component_count() == want, (n, tok, d.component_count(), want)
