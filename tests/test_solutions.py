@@ -2954,3 +2954,53 @@ def test_autocomplete_random_matches_brute():
         a = Autocomplete(c)
         p = rng.choice(["w", "w1", "w12", "zz"])
         assert a.suggest(p, 3) == suggest_brute(c, p, 3), (c, p)
+
+
+# --- Interval merge variants --------------------------------------------------------------------
+
+from solutions.interval_merge_variants import (  # noqa: E402
+    merge_sweep,
+    merge_heap,
+    merge_reference,
+)
+
+
+def test_interval_merge_known():
+    iv = [(1, 3), (2, 6), (8, 10), (15, 18)]
+    want = [(1, 6), (8, 10), (15, 18)]
+    assert merge_sweep(iv) == want
+    assert merge_heap(iv) == want
+    assert merge_reference(iv) == want
+
+
+def test_interval_merge_touching_merges():
+    assert merge_sweep([(1, 3), (3, 5)]) == [(1, 5)]
+    assert merge_heap([(1, 3), (3, 5)]) == [(1, 5)]
+
+
+def test_interval_merge_edge_cases():
+    assert merge_sweep([]) == []
+    assert merge_heap([]) == []
+    assert merge_reference([]) == []
+    assert merge_sweep([(5, 5)]) == [(5, 5)]
+    # Fully contained interval extends nothing outward.
+    assert merge_sweep([(1, 10), (2, 3)]) == [(1, 10)]
+
+
+def test_interval_merge_all_variants_agree_random():
+    import random
+
+    rng = random.Random(107)
+    for _ in range(80):
+        n = rng.randint(0, 25)
+        ivs = [(rng.randint(0, 30), rng.randint(0, 30)) for _ in range(n)]
+        ivs = [(a, max(a, b)) for a, b in ivs]
+        ref = merge_reference(ivs)
+        assert merge_sweep(ivs) == ref, (ivs, merge_sweep(ivs), ref)
+        assert merge_heap(ivs) == ref, (ivs, merge_heap(ivs), ref)
+
+
+def test_interval_merge_disjoint_stays_disjoint():
+    iv = [(0, 1), (5, 6), (10, 11)]
+    assert merge_sweep(iv) == iv
+    assert merge_heap(iv) == iv
