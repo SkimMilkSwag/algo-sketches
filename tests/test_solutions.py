@@ -5192,3 +5192,80 @@ def test_size_dsu_random_census_consistency():
         assert all(s >= 1 for s in census.values())
         assert len(census) == d.component_count()
         assert d.largest_component() == max(census.values())
+
+
+# --- Binary search on answers (two-sided) ------------------------------------------------------------------------
+
+from solutions.binary_search_two_sided import (  # noqa: E402
+    minimise_max,
+    maximise_min,
+    is_monotone,
+    search_bounds,
+    SearchError,
+)
+
+
+def test_minimise_max_ship_packing():
+    # "Minimise the largest shard": smallest x where all books fit.
+    def can_pack(x):
+        return x >= 17
+    assert minimise_max(can_pack, 1, 100) == 17
+
+
+def test_maximise_min_aggressive_cows():
+    # "Maximise the smallest gap": largest x where spacing works.
+    def gap_ok(x):
+        return x <= 5
+    assert maximise_min(gap_ok, 0, 100) == 5
+
+
+def test_minimise_max_boundary():
+    # The true value sits exactly at lo and hi — both ends pin correctly.
+    assert minimise_max(lambda x: x >= 0, 0, 10) == 0
+    assert minimise_max(lambda x: x >= 10, 0, 10) == 10
+
+
+def test_maximise_min_boundary():
+    assert maximise_min(lambda x: x <= 10, 0, 10) == 10
+    assert maximise_min(lambda x: x <= 0, 0, 10) == 0
+
+
+def test_is_monotone_detects_flips():
+    assert is_monotone(lambda x: x >= 17, 1, 100)          # false->true: monotone
+    assert is_monotone(lambda x: x <= 5, 0, 100)           # true->false: monotone
+    assert not is_monotone(lambda x: x % 7 == 0, 0, 50)    # many flips: not monotone
+
+
+def test_search_bounds_two_sided():
+    first, last = search_bounds(lambda x: x >= 17, 1, 100)
+    assert (first, last) == (17, 100)
+    first, last = search_bounds(lambda x: x <= 5, 0, 100)
+    assert (first, last) == (0, 5)
+
+
+def test_search_bounds_no_true():
+    with pytest.raises(SearchError):
+        search_bounds(lambda x: False, 0, 10)
+
+
+def test_search_bounds_errors():
+    with pytest.raises(SearchError):
+        minimise_max(lambda x: True, 5, 1)                 # lo > hi
+    with pytest.raises(SearchError):
+        maximise_min(lambda x: True, 5, 1)
+
+
+def test_two_sided_random_agreement():
+    import random
+
+    rng = random.Random(311)
+    for _ in range(80):
+        lo = rng.randint(-20, 0)
+        hi = rng.randint(0, 40)
+        cut = rng.randint(lo, hi + 1)                      # predicate true for x >= cut
+        pred = lambda x, c=cut: x >= c
+        # minimise_max needs predicate(hi) true; when cut > hi it isn't — skip those.
+        if cut <= hi:
+            assert minimise_max(pred, lo, hi) == max(cut, lo)
+        first, last = search_bounds(pred, lo, hi)
+        assert first == max(cut, lo)
