@@ -5159,15 +5159,14 @@ def test_size_dsu_union_by_size_tie():
 def test_size_dsu_smaller_attaches():
     d = SizeDSU(6)
     d.union(0, 1)                            # {0,1} size 2, root 0
-    d.union(2, 3)
-    d.union(4, 5)
-    # {0,1} (size 2) vs singleton {2} (size 1): smaller attaches under larger,
-    # so 2's root attaches under 0 — root stays 0, size grows to 3.
+    d.union(2, 3)                            # {2,3} size 2, root 2
+    d.union(4, 5)                            # {4,5} size 2, root 4
+    # {0,1} (size 2) vs {2,3} (size 2): TIE — b attaches under a, root stays 0,
+    # size grows to 4. Pin the tie rule AND the growth.
     d.union(0, 2)
     assert d.find(2) == 0
-    assert d.size_of(0) == 3
-    # Reverse direction: union(2, 0) — a=2 (size 1... now part of {0,1,2}), 
-    # same component, no-op. Pin the no-op.
+    assert d.size_of(0) == 4
+    # Same component again: no-op.
     assert d.union(2, 0) is False
 
 
