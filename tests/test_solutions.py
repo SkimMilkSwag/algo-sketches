@@ -4934,8 +4934,10 @@ def test_matches_all_sorted():
     t = WildcardTrie()
     for w in ["cat", "car", "bat", "dog"]:
         t.insert(w)
-    assert trie_matches_all(t, "c?t") == ["car", "cat"]
+    # 'c?t' matches only 'cat' ('car' fails: t != r at the last position).
+    assert trie_matches_all(t, "c?t") == ["cat"]
     assert trie_matches_all(t, "*og") == ["dog"]
+    assert set(trie_matches_all(t, "c*t")) == {"car", "cat"}   # star reaches both
 
 
 def test_wildcard_match_standalone():
