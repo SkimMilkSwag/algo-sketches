@@ -1534,3 +1534,72 @@ def test_matrix2d_interleaved():
     assert t.rectangle_sum(0, 0, 1, 1) == 8
     t.update(1, 1, -5)
     assert t.rectangle_sum(0, 0, 1, 1) == 3
+
+
+# --- Trie ----------------------------------------------------------------------
+
+from solutions.trie import Trie, trie_words_reference  # noqa: E402
+
+
+def test_trie_basic():
+    t = Trie()
+    for w in ["car", "cart", "cat", "dog"]:
+        t.insert(w)
+    assert t.search("car") and t.search("cart") and t.search("cat")
+    assert not t.search("ca")          # prefix, not a word
+    assert not t.search("dogs")
+    assert t.starts_with("ca")         # prefixes count
+    assert not t.starts_with("doj")
+    assert t.count_prefixes("ca") == 3  # car, cart, cat
+    assert t.count_prefixes("dog") == 1
+    assert t.count_prefixes("z") == 0
+
+
+def test_trie_repeat_insert_idempotent():
+    t = Trie()
+    t.insert("car")
+    t.insert("car")
+    assert t.count_prefixes("ca") == 1  # not inflated by the repeat
+    assert len(t) == 1
+
+
+def test_trie_words_sorted():
+    t = Trie()
+    for w in ["dog", "car", "cart", "cat"]:
+        t.insert(w)
+    assert t.words() == ["car", "cart", "cat", "dog"]
+
+
+def test_trie_empty_string():
+    t = Trie()
+    t.insert("")
+    assert t.search("")
+    assert t.starts_with("")
+    t.insert("a")
+    # The empty prefix matches every inserted word.
+    assert t.count_prefixes("") == 2
+
+
+def test_trie_random_vs_reference():
+    import random
+
+    rng = random.Random(11)
+    alphabet = "abc"
+    words = [
+        "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 4)))
+        for _ in range(30)
+    ]
+    t = Trie()
+    for w in words:
+        t.insert(w)
+    ref = trie_words_reference(words)
+    assert set(t.words()) == ref["words"]
+    for prefix in ["", "a", "ab", "abc", "b", "zz"]:
+        assert t.count_prefixes(prefix) == ref["prefix_count"](prefix), prefix
+
+
+def test_trie_contains_operator():
+    t = Trie()
+    t.insert("hello")
+    assert "hello" in t
+    assert "hell" not in t
