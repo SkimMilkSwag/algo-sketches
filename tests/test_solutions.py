@@ -3065,3 +3065,60 @@ def test_range_min_single_element_ranges():
         tr = RangeMinFenwick.build(v)
         for i in range(n):
             assert tr.query_min(i, i) == v[i]
+
+
+# --- Max-product subarray (Kadane variant) --------------------------------------------------------
+
+from solutions.max_product import max_product, max_product_indices, max_product_brute  # noqa: E402
+
+
+def test_max_product_known():
+    assert max_product([2, 3, -2, 4]) == 6
+    assert max_product([-2, 3, -4]) == 24        # sign flip: min track pays off
+    assert max_product([2, -5, -2, -4, 3]) == 24
+    assert max_product([-9, -9, -1, -3]) == 243
+
+
+def test_max_product_single_and_empty():
+    assert max_product([]) is None
+    assert max_product([7]) == 7
+    assert max_product([0]) == 0
+    assert max_product([0, 0]) == 0
+
+
+def test_max_product_all_negative():
+    # Odd count of negatives: best product uses an even subset -> not the whole array.
+    assert max_product([-2, -3, -4]) == 12     # (-3)*(-4), skipping the leading -2
+    assert max_product([-5]) == -5
+
+
+def test_max_product_indices():
+    lo, hi = max_product_indices([-2, 3, -4])
+    assert (lo, hi) == (0, 2)
+    assert max_product_indices([]) is None
+
+
+def test_max_product_random_matches_brute():
+    import random
+
+    rng = random.Random(127)
+    for _ in range(200):
+        n = rng.randint(1, 25)
+        v = [rng.randint(-9, 9) for _ in range(n)]
+        assert max_product(v) == max_product_brute(v), (v, max_product(v), max_product_brute(v))
+
+
+def test_max_product_indices_slice_matches_value():
+    import random
+
+    rng = random.Random(131)
+    for _ in range(100):
+        n = rng.randint(1, 20)
+        v = [rng.randint(-9, 9) for _ in range(n)]
+        idx = max_product_indices(v)
+        assert idx is not None
+        lo, hi = idx
+        prod = 1.0
+        for x in v[lo : hi + 1]:
+            prod *= x
+        assert prod == max_product(v), (v, idx, prod)
