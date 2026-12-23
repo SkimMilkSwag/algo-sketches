@@ -3863,3 +3863,93 @@ def test_bisect_cross_check_reference():
     assert bisect_cross_check([1, 3, 5, 7], 0) == 0
     assert bisect_cross_check([1, 3, 5, 7], 99) == 4
     assert bisect_cross_check([], 5) == 0
+
+
+# --- Bit manipulation toolkit -----------------------------------------------------------------------------
+
+from solutions.bit_toolkit import (  # noqa: E402
+    popcount,
+    popcount_swar,
+    popcount_builtin,
+    reverse_bits,
+    reverse_bits_divide,
+    is_power_of_two,
+    next_power_of_two,
+    next_power_of_two_loop,
+    bit_range,
+    BitToolkitError,
+)
+
+
+def test_popcount_three_ways_agree():
+    import random
+
+    rng = random.Random(191)
+    for _ in range(200):
+        x = rng.getrandbits(64)
+        assert popcount(x) == popcount_swar(x) == popcount_builtin(x), x
+
+
+def test_popcount_known():
+    assert popcount(0) == 0
+    assert popcount(0b1010) == 2
+    assert popcount(0xFF) == 8
+    assert popcount((1 << 64) - 1) == 64
+
+
+def test_reverse_bits_two_implementations():
+    import random
+
+    rng = random.Random(193)
+    for _ in range(200):
+        w = rng.randint(1, 32)
+        x = rng.getrandbits(w)
+        assert reverse_bits(x, w) == reverse_bits_divide(x, w), (x, w)
+
+
+def test_reverse_bits_known():
+    assert reverse_bits(0b10, 7) == 0b0100000      # bit 1 -> bit 5 in a 7-bit window
+    assert reverse_bits(0b1, 1) == 0b1
+    assert reverse_bits(0, 8) == 0
+
+
+def test_is_power_of_two():
+    assert is_power_of_two(1) and is_power_of_two(2) and is_power_of_two(1024)
+    assert not is_power_of_two(0)                   # 0 is NOT a power of two
+    assert not is_power_of_two(-4)
+    assert not is_power_of_two(15)
+    assert not is_power_of_two(3)
+
+
+def test_next_power_of_two_matches_loop():
+    import random
+
+    rng = random.Random(197)
+    for _ in range(100):
+        x = rng.randint(0, 10**12)
+        assert next_power_of_two(x) == next_power_of_two_loop(x), x
+
+
+def test_next_power_of_two_known():
+    assert next_power_of_two(0) == 1                # convention: 0 -> 1
+    assert next_power_of_two(1) == 1
+    assert next_power_of_two(5) == 8
+    assert next_power_of_two(8) == 8                # already a power: stays
+    assert next_power_of_two(1023) == 1024
+
+
+def test_bit_range():
+    assert bit_range(0b11010110, 2, 5) == 0b0101    # bits [5:2] of 0xD6
+    assert bit_range(0xFF, 0, 7) == 0xFF
+    assert bit_range(0xFF, 4, 4) == 1
+    with pytest.raises(BitToolkitError):
+        bit_range(0xFF, 5, 2)                       # hi < lo
+
+
+def test_bit_toolkit_errors():
+    with pytest.raises(BitToolkitError):
+        popcount(-1)
+    with pytest.raises(BitToolkitError):
+        reverse_bits(5, 0)
+    with pytest.raises(BitToolkitError):
+        next_power_of_two(-3)
