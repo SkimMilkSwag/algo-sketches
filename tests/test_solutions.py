@@ -2137,3 +2137,56 @@ def test_catalan_brute_enumerates():
 
     pts = [(0, 0), (2, 0), (3, 2), (1, 3), (-1, 1)]
     assert math.isclose(polygon_partition(pts), catalan_triangulations(pts), rel_tol=1e-9)
+
+
+# --- Monotonic stack ------------------------------------------------------------------
+
+from solutions.monotonic_stack import (  # noqa: E402
+    next_greater,
+    next_greater_values,
+    wait_days,
+    next_greater_brute,
+)
+
+
+def test_next_greater_known():
+    assert next_greater([2, 1, 2, 4, 3]) == [3, 2, 3, -1, -1]
+    assert next_greater([1, 1]) == [-1, -1]       # strictly greater: equal doesn't count
+    assert next_greater([5, 4, 3, 2, 1]) == [-1] * 5  # decreasing: nothing greater ahead
+
+
+def test_next_greater_values():
+    assert next_greater_values([2, 1, 2, 4, 3]) == [4, 2, 4, None, None]
+
+
+def test_wait_days_known():
+    # LeetCode 739 example.
+    assert wait_days([73, 74, 75, 71, 69, 72, 76, 73]) == [1, 1, 4, 2, 1, 1, 0, 0]
+
+
+def test_next_greater_empty():
+    assert next_greater([]) == []
+    assert next_greater_values([]) == []
+    assert wait_days([]) == []
+
+
+def test_next_greater_random_vs_brute():
+    import random
+
+    rng = random.Random(19)
+    for _ in range(100):
+        n = rng.randint(1, 30)
+        arr = [rng.randint(-10, 10) for _ in range(n)]
+        assert next_greater(arr) == next_greater_brute(arr), arr
+
+
+def test_wait_days_matches_next_greater():
+    import random
+
+    rng = random.Random(23)
+    for _ in range(50):
+        n = rng.randint(1, 20)
+        temps = [rng.randint(50, 100) for _ in range(n)]
+        idx = next_greater(temps)
+        expected = [(i - pos) if i != -1 else 0 for pos, i in enumerate(idx)]
+        assert wait_days(temps) == expected
