@@ -4984,3 +4984,64 @@ def test_wildcard_matches_all_agreement():
         got = t.matches_all(pat)
         want = sorted({w for w in words if wildcard_match(pat, w)})
         assert sorted(set(got)) == want, (pat, words, got, want)   # star paths can repeat a word; compare as sets
+
+
+# --- Sliding window median ----------------------------------------------------------------------------------------
+
+from solutions.window_median import WindowMedian, window_median_brute, WindowMedianError  # noqa: E402
+
+
+def test_window_median_known():
+    wm = WindowMedian(3)
+    vals = [1, 2, 3, 4, 5]
+    got = [wm.push(v) for v in vals]
+    assert got == [None, None, 2.0, 3.0, 4.0]      # auto-evicts oldest past k
+
+
+def test_window_median_k1():
+    wm = WindowMedian(1)
+    assert wm.push(7) == 7.0
+    assert wm.push(3) == 3.0                        # window is always the last element
+
+
+def test_window_median_even_k():
+    wm = WindowMedian(4)
+    for v in [4, 1, 3, 2]:                          # window [4,1,3,2] sorted [1,2,3,4] -> median 2.5
+        wm.push(v)
+    assert wm.median() == 2.5
+
+
+def test_window_median_slide_out_explicit():
+    wm = WindowMedian(3)
+    for v in [1, 2, 3]:
+        wm.push(v)
+    wm.slide_out(2)                                 # remove the middle element
+    assert wm.median() is None                      # window now [1, 3] — under k
+
+
+def test_window_median_brute_agreement():
+    import random
+
+    rng = random.Random(283)
+    for _ in range(60):
+        k = rng.randint(1, 7)
+        n = rng.randint(k, k + 15)
+        vals = [rng.randint(-20, 20) for _ in range(n)]
+        wm = WindowMedian(k)
+        got = [wm.push(v) for v in vals]
+        want = window_median_brute(vals, k)
+        assert got == want, (k, vals, got, want)
+
+
+def test_window_median_errors():
+    with pytest.raises(WindowMedianError):
+        WindowMedian(0)
+    with pytest.raises(WindowMedianError):
+        WindowMedian(-3)
+
+
+def test_window_median_duplicates_and_negatives():
+    wm = WindowMedian(3)
+    for v in [-5, -5, -5, 0]:
+        wm.push(v)
+    assert wm.median() == -5.0                      # window [-5,-5,0] -> median -5
