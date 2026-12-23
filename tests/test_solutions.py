@@ -2305,3 +2305,60 @@ def test_kway_merge_with_source_provenance():
     assert values == [1, 2, 3, 4]
     for v, li in pairs:
         assert v in [[1, 3], [2, 4]][li]
+
+
+# --- Binary lifting LCA -------------------------------------------------------------------
+
+from solutions.binary_lifting import BinaryLifting, lca_naive  # noqa: E402
+
+_LCA_PARENTS = [-1, 0, 0, 1, 1, 2]  # 0 root; 1,2 children; 3,4 under 1; 5 under 2
+
+
+def test_lca_known():
+    bl = BinaryLifting(6, _LCA_PARENTS)
+    assert bl.lca(3, 4) == 1
+    assert bl.lca(3, 5) == 0
+    assert bl.lca(0, 5) == 0
+    assert bl.lca(3, 3) == 3  # node with itself
+
+
+def test_lca_depths_and_ancestor():
+    bl = BinaryLifting(6, _LCA_PARENTS)
+    assert bl.depth(0) == 0
+    assert bl.depth(3) == 2
+    assert bl.ancestor(3, 1) == 1
+    assert bl.ancestor(3, 2) == 0
+    assert bl.ancestor(3, 5) == -1  # past the root
+
+
+def test_lca_bounds():
+    bl = BinaryLifting(3, [-1, 0, 0])
+    with pytest.raises(IndexError):
+        bl.lca(0, 3)
+    with pytest.raises(ValueError):
+        BinaryLifting(3, [-1, 0, 5])  # parent out of range
+    with pytest.raises(ValueError):
+        BinaryLifting(2, [-1])  # wrong length
+
+
+def test_lca_random_vs_naive():
+    import random
+
+    rng = random.Random(43)
+    bl = BinaryLifting(6, _LCA_PARENTS)
+    for _ in range(200):
+        u, v = rng.randrange(6), rng.randrange(6)
+        assert bl.lca(u, v) == lca_naive(_LCA_PARENTS, u, v), (u, v)
+
+
+def test_lca_random_trees():
+    import random
+
+    rng = random.Random(47)
+    for _ in range(40):
+        n = rng.randint(2, 15)
+        parents = [-1] + [rng.randrange(0, v) for v in range(1, n)]  # parent < child => valid tree
+        bl = BinaryLifting(n, parents)
+        for _ in range(30):
+            u, v = rng.randrange(n), rng.randrange(n)
+            assert bl.lca(u, v) == lca_naive(parents, u, v), (n, parents, u, v)
