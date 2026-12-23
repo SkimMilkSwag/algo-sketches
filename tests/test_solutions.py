@@ -3383,3 +3383,70 @@ def test_indexed_heap_dijkstra_unreachable():
 def test_indexed_heap_edge_range_error():
     with pytest.raises(ValueError):
         dijkstra_indexed(2, [(0, 5, 1)], 0)
+
+
+# --- String matching variants (prefix function + Z-array) ------------------------------------------
+
+from solutions.string_matching_variants import (  # noqa: E402
+    prefix_function,
+    z_array,
+    search_z,
+    search_kmp,
+    borders_of,
+)
+
+
+def test_prefix_function_known():
+    assert prefix_function("abab") == [0, 0, 1, 2]
+    assert prefix_function("") == []
+    assert prefix_function("a") == [0]
+    assert prefix_function("aaaa") == [0, 1, 2, 3]
+
+
+def test_z_array_known():
+    assert z_array("abab") == [4, 0, 2, 0]
+    assert z_array("") == []
+    assert z_array("abcabc") == [6, 0, 0, 3, 0, 0]
+
+
+def test_search_kmp_and_z_agree():
+    assert search_kmp("aba", "abababa") == [0, 2, 4]
+    assert search_z("aba", "abababa") == [0, 2, 4]
+    assert search_kmp("xyz", "abab") == []
+    assert search_z("xyz", "abab") == []
+    assert search_kmp("", "abc") == []      # empty pattern: no occurrences
+
+
+def test_search_matches_str_find():
+    import random
+
+    rng = random.Random(157)
+    for _ in range(100):
+        text = "".join(rng.choice("ab") for _ in range(rng.randint(0, 30)))
+        pat = "".join(rng.choice("ab") for _ in range(rng.randint(1, 5)))
+        a = search_kmp(pat, text)
+        b = search_z(pat, text)
+        assert a == b, (pat, text, a, b)
+        ref = []
+        i = text.find(pat)
+        while i != -1:
+            ref.append(i)
+            i = text.find(pat, i + 1)
+        assert a == ref, (pat, text, a, ref)
+
+
+def test_borders_chain():
+    assert borders_of("abab") == [2]          # border "ab", then nothing proper
+    assert borders_of("aaaa") == [3, 2, 1]    # full chain of borders
+    assert borders_of("") == []
+    assert borders_of("abc") == []
+
+
+def test_z_array_window_reuse():
+    # Strings where the z-box reuse path matters (overlapping matches).
+    s = "aabaaabaa"
+    z = z_array(s)
+    assert z[0] == len(s)
+    for i in range(1, len(s)):
+        # Every z value must be verifiable directly.
+        assert s[: z[i]] == s[i : i + z[i]]
