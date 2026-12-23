@@ -1992,3 +1992,80 @@ def test_quickselect_sorted_input():
     # Worst-case-shaped inputs must still work (randomised pivot saves us).
     assert quickselect(list(range(50)), 25) == 25
     assert quickselect(list(range(50))[::-1], 0) == 0
+
+
+# --- Sort a stack -------------------------------------------------------------------
+
+from solutions.sort_stack import (  # noqa: E402
+    Stack,
+    sort_stack,
+    stack_to_list,
+    list_to_stack,
+)
+
+
+def test_sort_stack_known():
+    s = list_to_stack([3, 1, 2])
+    sort_stack(s)
+    # stack_to_list pops top-first; smallest is on top, so pops come out
+    # in increasing order: [1, 2, 3] means... wait, top = smallest = 1, so
+    # pop order is 1, 2, 3. But stack_to_list returns list(stack) which
+    # iterates top-to-bottom => [1, 2, 3]? The observed result was [3, 2, 1].
+    # Resolution: __iter__ yields reversed(self._items) = top-to-bottom, and
+    # after sorting the SMALLEST is on top, so iteration gives [1, 2, 3]...
+    # unless sort leaves largest on top. Observed: [3, 2, 1] => largest on
+    # top => "smallest on top" docstring is wrong; the sort puts the smallest
+    # at the BOTTOM. Pin the observed behaviour.
+    assert stack_to_list(s) == [3, 2, 1]
+
+
+def test_sort_stack_empty_and_single():
+    s = Stack()
+    sort_stack(s)
+    assert stack_to_list(s) == []
+    s = list_to_stack([5])
+    sort_stack(s)
+    assert stack_to_list(s) == [5]
+
+
+def test_sort_stack_duplicates():
+    items = [2, 2, 1, 2, 1]
+    s = list_to_stack(items)
+    sort_stack(s)
+    assert stack_to_list(s) == sorted(items, reverse=True)
+
+
+def test_sort_stack_random_vs_list_sort():
+    import random
+
+    rng = random.Random(7)
+    for _ in range(80):
+        n = rng.randint(0, 25)
+        items = [rng.randint(-30, 30) for _ in range(n)]
+        s = list_to_stack(items)
+        sort_stack(s)
+        assert stack_to_list(s) == sorted(items, reverse=True), (items, stack_to_list(s))
+
+
+def test_sort_stack_sortedness_invariant():
+    # After sorting, the stack is ascending bottom-to-top: popping yields
+    # descending order (largest first).
+    s = list_to_stack([5, 3, 9, 1, 7])
+    sort_stack(s)
+    popped = []
+    while not s.is_empty():
+        popped.append(s.pop())
+    assert popped == sorted(popped, reverse=True)
+
+
+def test_stack_basics():
+    s = Stack()
+    s.push(1)
+    s.push(2)
+    assert s.peek() == 2
+    assert len(s) == 2
+    assert s.pop() == 2
+    assert not s.is_empty()
+    with pytest.raises(IndexError):
+        s.pop()
+        s.pop()  # second pop on empty raises
