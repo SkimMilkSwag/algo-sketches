@@ -3571,3 +3571,83 @@ def test_window_mode_sliding_removal_order():
     got = window_mode(v, 2)
     brute = window_mode_brute(v, 2)
     assert got == brute
+
+
+# --- Ternary search -------------------------------------------------------------------------------
+
+from solutions.ternary_search import (  # noqa: E402
+    ternary_search,
+    golden_section,
+    unimodal_min_brute,
+    TernarySearchError,
+)
+
+
+def test_ternary_search_parabola():
+    f = lambda x: (x - 3.0) ** 2 + 5.0
+    assert abs(ternary_search(f, 0, 10) - 3.0) < 1e-6
+    assert abs(golden_section(f, 0, 10) - 3.0) < 1e-6
+
+
+def test_ternary_search_matches_brute():
+    import math
+
+    def f(x: float) -> float:
+        return math.sin(x) * math.sin(x) + 0.1 * x  # unimodal-ish near 0..pi
+
+    best_x = unimodal_min_brute(f, 0.0, math.pi, steps=50_000)
+    got_t = ternary_search(f, 0.0, math.pi)
+    got_g = golden_section(f, 0.0, math.pi)
+    assert abs(f(got_t) - f(best_x)) < 1e-6
+    assert abs(f(got_g) - f(best_x)) < 1e-6
+
+
+def test_ternary_search_flat_region_caps():
+    # Constant function: f(m1) < f(m2) is never true (all equal), so the else
+    # branch always runs — lo = m1 each iteration in BOTH searches. Intervals
+    # shrink by a constant factor per step, so both terminate on flats; the
+    # result approaches hi (the surviving boundary), not the midpoint. Pin that.
+    g = lambda x: 7.0
+    assert ternary_search(g, 0, 1) > 0.99      # converges toward hi on flats
+    assert golden_section(g, 0, 1) > 0.99      # same behaviour, golden ratio
+
+
+def test_ternary_search_float_collapse_caps():
+    # Subnormal-scale interval: (hi-lo)/3 underflows so m1 == lo and the probe
+    # never moves — but hi - lo (5e-324) is already < tol (1e-9), so the FIRST
+    # check returns immediately. The cap only fires when the interval is wider
+    # than tol yet its thirds collapse: use tol below the subnormal scale.
+    f = lambda x: x * x
+    assert ternary_search(f, 0.0, 5e-324) == 0.0   # early return, no cap needed
+    with pytest.raises(TernarySearchError):
+        ternary_search(f, 0.0, 1e-9, tol=1e-18)    # wider than tol, thirds collapse
+
+
+def test_ternary_search_interval_errors():
+    f = lambda x: x * x
+    with pytest.raises(TernarySearchError):
+        ternary_search(f, 5, 5)        # lo == hi
+    with pytest.raises(TernarySearchError):
+        ternary_search(f, 5, 0)        # lo > hi
+    with pytest.raises(TernarySearchError):
+        ternary_search(f, 0, 1, tol=0) # non-positive tol
+
+
+def test_ternary_search_tighter_tol():
+    f = lambda x: (x - 2.5) ** 2
+    loose = ternary_search(f, 0, 5, tol=1e-3)
+    tight = ternary_search(f, 0, 5, tol=1e-12)
+    assert abs(loose - 2.5) < 1e-3
+    assert abs(tight - 2.5) < 1e-9
+
+
+def test_golden_section_fewer_evals():
+    # Count evaluations: golden section uses ~1 eval per iteration after warm-up.
+    calls = [0]
+
+    def f(x: float) -> float:
+        calls[0] += 1
+        return (x - 1.0) ** 2
+
+    golden_section(f, 0, 2, tol=1e-6)
+    assert calls[0] < 120   # log_phi(2/1e-6) ~ 31 iterations + warm-up slack
