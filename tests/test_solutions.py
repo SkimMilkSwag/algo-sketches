@@ -1937,3 +1937,58 @@ def test_bfs_disconnected():
     d = bfs_distances(6, edges, 0)
     assert set(d) == {0, 1}          # only the source's component
     assert bfs_path(6, edges, 0, 5) is None
+
+
+# --- Quickselect -------------------------------------------------------------------
+
+from solutions.quickselect import (  # noqa: E402
+    quickselect,
+    quickselect_in_place,
+    nth_smallest_sorted,
+)
+
+
+def test_quickselect_known():
+    assert quickselect([3, 1, 2], 0) == 1
+    assert quickselect([3, 1, 2], 2) == 3
+    assert quickselect([1], 0) == 1
+    # Duplicates: kth smallest counts them positionally.
+    arr = [5, 1, 5, 1, 5]
+    for k in range(5):
+        assert quickselect(arr, k) == nth_smallest_sorted(arr, k)
+
+
+def test_quickselect_bounds():
+    with pytest.raises(ValueError):
+        quickselect([], 0)
+    with pytest.raises(ValueError):
+        quickselect([1, 2], 2)
+    with pytest.raises(ValueError):
+        quickselect_in_place([], 0)
+
+
+def test_quickselect_in_place_leaves_answer_at_k():
+    arr = [9, 4, 7, 1, 8]
+    got = quickselect_in_place(arr, 2)
+    assert got == nth_smallest_sorted([9, 4, 7, 1, 8], 2)
+    assert arr[2] == got  # the invariant: answer sits at index k
+
+
+def test_quickselect_random_vs_sorted():
+    import random
+
+    rng = random.Random(3)
+    for _ in range(100):
+        n = rng.randint(1, 40)
+        arr = [rng.randint(-20, 20) for _ in range(n)]
+        k = rng.randrange(n)
+        assert quickselect(arr, k) == nth_smallest_sorted(arr, k)
+        work = list(arr)
+        assert quickselect_in_place(work, k) == nth_smallest_sorted(arr, k)
+        assert work[k] == nth_smallest_sorted(arr, k)
+
+
+def test_quickselect_sorted_input():
+    # Worst-case-shaped inputs must still work (randomised pivot saves us).
+    assert quickselect(list(range(50)), 25) == 25
+    assert quickselect(list(range(50))[::-1], 0) == 0
