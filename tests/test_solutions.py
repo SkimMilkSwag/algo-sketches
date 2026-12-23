@@ -3185,3 +3185,67 @@ def test_shunting_yard_round_trip_random():
 def test_shunting_yard_nested_parens():
     toks = ["(", "(", "1", "+", "2", ")", "*", "(", "3", "+", "4", ")", ")"]
     assert evaluate(toks) == 21.0
+
+
+# --- Graph coloring ------------------------------------------------------------------------------
+
+from solutions.graph_coloring import (  # noqa: E402
+    greedy_color,
+    backtrack_color,
+    chromatic_lower_bound,
+    is_proper,
+    ColoringError,
+)
+
+
+def test_coloring_clique_needs_n_colors():
+    k4 = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
+    g = greedy_color(4, k4)
+    assert is_proper(g, k4) and max(g) + 1 == 4
+    b = backtrack_color(4, k4)
+    assert is_proper(b, k4) and max(b) + 1 == 4
+
+
+def test_coloring_bipartite_two_colors():
+    path = [(0, 1), (1, 2), (2, 3)]
+    b = backtrack_color(4, path)
+    assert is_proper(b, path) and max(b) + 1 == 2
+
+
+def test_coloring_empty_and_single():
+    assert greedy_color(0, []) == []
+    assert backtrack_color(0, []) == []
+    assert greedy_color(1, []) == [0]
+    assert backtrack_color(1, []) == [0]
+
+
+def test_coloring_errors():
+    with pytest.raises(ColoringError):
+        greedy_color(-1, [])
+    with pytest.raises(ColoringError):
+        greedy_color(2, [(0, 5)])
+
+
+def test_coloring_random_proper_and_bracketed():
+    import random
+
+    rng = random.Random(139)
+    for _ in range(60):
+        n = rng.randint(1, 8)
+        es = [(u, v) for u in range(n) for v in range(u + 1, n) if rng.random() < 0.4]
+        g = greedy_color(n, es)
+        b = backtrack_color(n, es)
+        assert is_proper(g, es), (n, es, g)
+        assert is_proper(b, es), (n, es, b)
+        # Backtracking count <= greedy count (exact beats heuristic upper bound).
+        assert max(b) + 1 <= max(g) + 1, (n, es, g, b)
+        # Clique lower bound <= chromatic number.
+        lb = chromatic_lower_bound(n, es)
+        assert lb <= max(b) + 1, (n, es, lb, b)
+
+
+def test_coloring_cycle_odd_needs_three():
+    cycle = [(0, 1), (1, 2), (2, 0)]
+    assert max(backtrack_color(3, cycle)) + 1 == 3
+    even = [(0, 1), (1, 2), (2, 3), (3, 0)]
+    assert max(backtrack_color(4, even)) + 1 == 2
