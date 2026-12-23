@@ -3953,3 +3953,72 @@ def test_bit_toolkit_errors():
         reverse_bits(5, 0)
     with pytest.raises(BitToolkitError):
         next_power_of_two(-3)
+
+
+# --- Matrix determinant and inverse ----------------------------------------------------------------------
+
+from solutions.matrix_ops import (  # noqa: E402
+    determinant,
+    inverse,
+    matmul,
+    identity,
+    transpose,
+    InverseError,
+)
+
+
+def test_determinant_known():
+    assert determinant([[1, 2], [3, 4]]) == -2.0
+    assert determinant([[6, 1, 1], [4, -2, 5], [2, 8, 7]]) == -306.0
+    assert determinant([]) == 1.0                     # empty matrix convention
+    assert determinant([[5]]) == 5.0
+
+
+def test_determinant_zero_pivot_needs_pivoting():
+    # Without partial pivoting this matrix has a zero pivot in column 0.
+    zp = [[0, 1], [1, 0]]
+    assert determinant(zp) == -1.0
+    inv = inverse(zp)
+    assert matmul(zp, inv) == identity(2) or all(
+        abs(matmul(zp, inv)[i][j] - (1.0 if i == j else 0.0)) < 1e-9
+        for i in range(2) for j in range(2)
+    )
+
+
+def test_inverse_round_trip():
+    m = [[4, 7], [2, 6]]
+    inv = inverse(m)
+    prod = matmul(m, inv)
+    for i in range(2):
+        for j in range(2):
+            assert abs(prod[i][j] - (1.0 if i == j else 0.0)) < 1e-9
+
+
+def test_inverse_singular_raises():
+    with pytest.raises(InverseError):
+        inverse([[1, 2], [2, 4]])          # dependent rows
+    with pytest.raises(InverseError):
+        inverse([[0, 0], [0, 0]])
+
+
+def test_inverse_3x3():
+    m = [[2, 0, 1], [0, 1, 0], [1, 0, 1]]
+    inv = inverse(m)
+    prod = matmul(m, inv)
+    for i in range(3):
+        for j in range(3):
+            assert abs(prod[i][j] - (1.0 if i == j else 0.0)) < 1e-9
+
+
+def test_matmul_and_transpose():
+    a = [[1, 2], [3, 4]]
+    b = [[5, 6], [7, 8]]
+    assert matmul(a, b) == [[19, 22], [43, 50]]
+    assert transpose(a) == [[1, 3], [2, 4]]
+    with pytest.raises(InverseError):
+        matmul(a, [[1]])                    # shape mismatch
+
+
+def test_identity():
+    assert identity(3) == [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    assert identity(0) == []
