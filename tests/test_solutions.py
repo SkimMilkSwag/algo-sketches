@@ -1474,3 +1474,63 @@ def test_fenwick_update_then_query():
     t.update(0, -1)
     assert t.prefix_sum(0) == 0
     assert t.range_sum(0, 3) == 5
+
+
+# --- 2D Fenwick (matrix rectangle sums) -----------------------------------------
+
+from solutions.matrix2d import Matrix2DFenwick, rectangle_brute  # noqa: E402
+
+
+def test_matrix2d_known():
+    m = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+    t = Matrix2DFenwick(3, 3)
+    for r in range(3):
+        for c in range(3):
+            t.update(r, c, m[r][c])
+    assert t.rectangle_sum(0, 0, 2, 2) == 45
+    assert t.rectangle_sum(1, 1, 2, 2) == 28  # 5+6+8+9
+    assert t.rectangle_sum(0, 0, 0, 0) == 1
+
+
+def test_matrix2d_update_undo():
+    t = Matrix2DFenwick(2, 2)
+    t.update(0, 0, 10)
+    assert t.rectangle_sum(0, 0, 1, 1) == 10
+    t.update(0, 0, -10)
+    assert t.rectangle_sum(0, 0, 1, 1) == 0
+
+
+def test_matrix2d_bounds():
+    t = Matrix2DFenwick(2, 2)
+    with pytest.raises(IndexError):
+        t.update(2, 0, 1)
+    with pytest.raises(ValueError):
+        t.rectangle_sum(1, 0, 0, 1)  # r1 > r2
+
+
+def test_matrix2d_random_vs_brute():
+    import random
+
+    rng = random.Random(5)
+    for _ in range(40):
+        R, C = rng.randint(1, 8), rng.randint(1, 8)
+        mat = [[rng.randint(-9, 9) for _ in range(C)] for _ in range(R)]
+        t = Matrix2DFenwick(R, C)
+        for r in range(R):
+            for c in range(C):
+                t.update(r, c, mat[r][c])
+        for _ in range(8):
+            r1, r2 = sorted(rng.sample(range(R), 2)) if R > 1 else (0, 0)
+            c1, c2 = sorted(rng.sample(range(C), 2)) if C > 1 else (0, 0)
+            assert t.rectangle_sum(r1, c1, r2, c2) == rectangle_brute(mat, r1, c1, r2, c2)
+
+
+def test_matrix2d_interleaved():
+    # Updates between queries must be reflected immediately.
+    t = Matrix2DFenwick(3, 3)
+    t.update(1, 1, 5)
+    assert t.rectangle_sum(1, 1, 1, 1) == 5
+    t.update(0, 0, 3)
+    assert t.rectangle_sum(0, 0, 1, 1) == 8
+    t.update(1, 1, -5)
+    assert t.rectangle_sum(0, 0, 1, 1) == 3
