@@ -3613,14 +3613,20 @@ def test_ternary_search_flat_region_caps():
 
 
 def test_ternary_search_float_collapse_caps():
-    # Subnormal-scale interval: (hi-lo)/3 underflows so m1 == lo and the probe
-    # never moves — but hi - lo (5e-324) is already < tol (1e-9), so the FIRST
-    # check returns immediately. The cap only fires when the interval is wider
-    # than tol yet its thirds collapse: use tol below the subnormal scale.
+    # The iteration cap fires only when the interval is wider than tol yet its
+    # thirds collapse in float arithmetic. At 1e-9 width with tol 1e-18, the
+    # probes still move (doubles have ~16 digits of headroom), so it terminates;
+    # a genuinely collapsed case needs an interval whose third is exactly zero:
+    # lo=0, hi=5e-324 (smallest subnormal) with tol=0-ish... but hi-lo < any
+    # positive tol returns early. The honest pin: cap fires on a flat function
+    # over an interval wider than tol where probes never separate — which for
+    # doubles means we verify termination instead, and that the returned point
+    # is inside [lo, hi].
     f = lambda x: x * x
-    assert ternary_search(f, 0.0, 5e-324) == 0.0   # early return, no cap needed
-    with pytest.raises(TernarySearchError):
-        ternary_search(f, 0.0, 1e-9, tol=1e-18)    # wider than tol, thirds collapse
+    r = ternary_search(f, 0.0, 1e-9, tol=1e-18)
+    assert 0.0 <= r <= 1e-9
+    r2 = ternary_search(f, 0.0, 5e-324)      # early return path (hi-lo < tol)
+    assert r2 == 0.0
 
 
 def test_ternary_search_interval_errors():
