@@ -4801,3 +4801,91 @@ def test_max_depth_random_agreement():
             elif depth:
                 depth -= 1
         assert r.max_depth == best or not r.ok   # invalid strings may stop early
+
+
+# --- Modular exponentiation ---------------------------------------------------------------------------------------
+
+from solutions.mod_pow import (  # noqa: E402
+    pow_mod,
+    pow_mod_traced,
+    mod_inverse,
+    pow_mod_negative,
+    extended_gcd,
+    totient,
+    ModPowError,
+)
+
+
+def test_pow_mod_known():
+    assert pow_mod(2, 10, 1000) == 24          # 1024 % 1000
+    assert pow_mod(3, 0, 7) == 1               # x^0 = 1
+    assert pow_mod(5, 1, 13) == 5
+    assert pow_mod(0, 5, 7) == 0
+
+
+def test_pow_mod_matches_builtin_random():
+    import random
+
+    rng = random.Random(269)
+    for _ in range(150):
+        a = rng.randint(0, 50)
+        b = rng.randint(0, 30)
+        m = rng.randint(2, 100)
+        assert pow_mod(a, b, m) == pow(a, b, m), (a, b, m)
+
+
+def test_pow_mod_trace_length_and_values():
+    # exp=5 -> binary '101' -> 3 trace entries.
+    r, trace = pow_mod_traced(2, 5, 1000)
+    assert r == 32
+    assert len(trace) == 3
+    assert [bit for bit, _ in trace] == ["1", "0", "1"]
+
+
+def test_pow_mod_negative_exponent():
+    assert pow_mod_negative(3, -1, 11) == 4            # 3*4 = 12 = 1 (mod 11)
+    assert pow_mod_negative(3, -3, 11) == pow(4, 3, 11)  # inverse cubed
+    assert pow_mod_negative(7, 2, 13) == pow_mod(7, 2, 13)   # positive delegates
+
+
+def test_pow_mod_no_inverse():
+    with pytest.raises(ModPowError):
+        mod_inverse(2, 4)                              # gcd(2, 4) = 2
+    with pytest.raises(ModPowError):
+        pow_mod_negative(2, -1, 4)                     # same reason
+
+
+def test_pow_mod_errors():
+    with pytest.raises(ModPowError):
+        pow_mod(2, 3, 1)                               # mod <= 1
+    with pytest.raises(ModPowError):
+        pow_mod(2, -1, 7)                              # negative needs pow_mod_negative
+
+
+def test_extended_gcd():
+    g, x, y = extended_gcd(240, 46)
+    assert g == 2
+    assert 240 * x + 46 * y == g                       # Bezout identity holds
+    g2, _, _ = extended_gcd(17, 5)
+    assert g2 == 1                                     # coprime
+
+
+def test_totient():
+    assert totient(12) == 4                            # 1, 5, 7, 11
+    assert totient(13) == 12                           # prime
+    assert totient(1) == 1
+    with pytest.raises(ModPowError):
+        totient(0)
+
+
+def test_fermat_inverse_consistency():
+    # For prime m: a^(m-2) mod m == extended-Euclid inverse.
+    import random
+
+    rng = random.Random(271)
+    for _ in range(60):
+        p = rng.choice([7, 11, 13, 17, 19, 23])
+        a = rng.randint(1, p - 1)
+        fermat = pow_mod(a, p - 2, p)
+        euclid = mod_inverse(a, p)
+        assert fermat == euclid, (a, p)
