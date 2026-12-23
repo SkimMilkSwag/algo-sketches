@@ -3741,3 +3741,70 @@ def test_open_map_random_round_trip():
         assert len(m) == len(live)
         for k, v in live.items():
             assert m.get(k) == v, (k, v)
+
+
+# --- Graph isomorphism ------------------------------------------------------------------------------
+
+from solutions.graph_isomorphism import (  # noqa: E402
+    degree_sequence,
+    is_isomorphic,
+    count_isomorphisms,
+    adjacency_matrix,
+    IsomorphismError,
+)
+
+
+def test_isomorphism_relabeled_cycle():
+    c4 = (4, [(0, 1), (1, 2), (2, 3), (3, 0)])
+    c4b = (4, [(0, 2), (2, 1), (1, 3), (3, 0)])     # same cycle, different labels
+    assert is_isomorphic(c4, c4b)
+
+
+def test_isomorphism_degree_mismatch():
+    c4 = (4, [(0, 1), (1, 2), (2, 3), (3, 0)])
+    path = (4, [(0, 1), (1, 2), (2, 3)])            # degrees [1,2,2,1] vs [2,2,2,2]
+    assert not is_isomorphic(c4, path)
+    assert not is_isomorphic((3, [(0, 1)]), (4, [(0, 1), (1, 2)]))   # different n
+
+
+def test_count_automorphisms_k4_and_c4():
+    k4 = (4, [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)])
+    assert count_isomorphisms(k4, k4) == 24          # 4! relabellings
+    c4 = (4, [(0, 1), (1, 2), (2, 3), (3, 0)])
+    assert count_isomorphisms(c4, c4) == 8           # dihedral group D4
+
+
+def test_count_isomorphisms_disjoint_degree_sequences():
+    assert count_isomorphisms((4, [(0, 1)]), (4, [(0, 1), (1, 2)])) == 0
+
+
+def test_adjacency_matrix_and_errors():
+    assert adjacency_matrix(2, [(0, 1)]) == [[0, 1], [1, 0]]
+    with pytest.raises(IsomorphismError):
+        adjacency_matrix(-1, [])
+    with pytest.raises(IsomorphismError):
+        adjacency_matrix(2, [(0, 5)])
+
+
+def test_isomorphism_random_self_consistency():
+    import random
+
+    rng = random.Random(179)
+    for _ in range(60):
+        n = rng.randint(1, 6)
+        es = [(u, v) for u in range(n) for v in range(u + 1, n) if rng.random() < 0.5]
+        g = (n, es)
+        # A graph is always isomorphic to itself.
+        assert is_isomorphic(g, g)
+        assert count_isomorphisms(g, g) >= 1
+        # Relabelling by a random permutation preserves isomorphism.
+        perm = list(range(n))
+        rng.shuffle(perm)
+        es2 = [(perm[u], perm[v]) for u, v in es]
+        assert is_isomorphic(g, (n, es2))
+        assert count_isomorphisms(g, (n, es2)) >= 1
+
+
+def test_degree_sequence_sorted():
+    assert degree_sequence(4, [(0, 1), (1, 2), (2, 3)]) == [1, 1, 2, 2]
+    assert degree_sequence(0, []) == []
