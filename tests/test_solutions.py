@@ -2619,3 +2619,92 @@ def test_merge_sort_stability_on_records():
     out = merge_sort(recs)
     assert [t for _, t in out if _ == "x"] == [0, 2]
     assert [t for k, t in out if k == "w"] == [1, 3]
+
+
+# --- Binary search tree ------------------------------------------------------------------------
+
+from solutions.bst import BST, bst_sorted_reference  # noqa: E402
+
+
+def test_bst_insert_and_traverse():
+    t = BST()
+    for k in [5, 3, 8, 1, 4, 7, 9]:
+        t.insert(k)
+    assert t.in_order() == [1, 3, 4, 5, 7, 8, 9]
+    assert len(t) == 7
+    assert 5 in t and 6 not in t
+
+
+def test_bst_duplicates_ignored():
+    t = BST()
+    t.insert(3)
+    t.insert(3)
+    assert len(t) == 1
+    assert t.in_order() == [3]
+
+
+def test_bst_remove_leaf():
+    t = BST()
+    for k in [5, 3, 8]:
+        t.insert(k)
+    assert t.remove(3) is True
+    assert t.in_order() == [5, 8]
+    assert t.remove(3) is False  # already gone
+
+
+def test_bst_remove_one_child():
+    t = BST()
+    for k in [5, 3, 4]:
+        t.insert(k)
+    assert t.remove(3) is True  # 3 has one child (4)
+    assert t.in_order() == [4, 5]
+
+
+def test_bst_remove_two_children():
+    t = BST()
+    for k in [5, 3, 8, 1, 4, 7, 9]:
+        t.insert(k)
+    assert t.remove(5) is True  # replaced by successor (7)
+    out = t.in_order()
+    assert out == sorted(out)   # still a valid BST
+    assert 5 not in t and 7 in t
+
+
+def test_bst_height_and_balance():
+    t = BST()
+    for k in [5, 3, 8, 1, 4, 7, 9]:
+        t.insert(k)
+    assert t.height() == 3
+    assert t.is_balanced()
+    # Sorted inserts degenerate to a linked list.
+    d = BST()
+    for k in range(10):
+        d.insert(k)
+    assert d.height() == 10
+    assert not d.is_balanced()
+
+
+def test_bst_random_vs_sorted_reference():
+    import random
+
+    rng = random.Random(73)
+    for _ in range(60):
+        keys = [rng.randint(0, 50) for _ in range(rng.randint(0, 40))]
+        b = BST()
+        for k in keys:
+            b.insert(k)
+        assert b.in_order() == bst_sorted_reference(keys)
+        # Remove a random half; remaining keys must still be in order.
+        keep = {k for k in set(keys) if rng.random() < 0.5}
+        for k in set(keys):
+            if k not in keep:
+                b.remove(k)
+        assert b.in_order() == sorted(keep)
+
+
+def test_bst_empty():
+    t = BST()
+    assert t.in_order() == []
+    assert t.height() == 0
+    assert t.is_balanced()
+    assert t.remove(1) is False
