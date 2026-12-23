@@ -5267,5 +5267,7 @@ def test_two_sided_random_agreement():
         # minimise_max needs predicate(hi) true; when cut > hi it isn't — skip those.
         if cut <= hi:
             assert minimise_max(pred, lo, hi) == max(cut, lo)
-        first, last = search_bounds(pred, lo, hi)
-        assert first == max(cut, lo)
+        # search_bounds needs SOME true in range; cut > hi means none — skip.
+        if cut <= hi:
+            first, last = search_bounds(pred, lo, hi)
+            assert first == max(cut, lo)
