@@ -4709,3 +4709,95 @@ def test_rollback_dsu_random_round_trips():
         for tok, want in zip(reversed(tokens), reversed(state_counts)):
             d.rollback(tok)
             assert d.component_count() == want, (n, tok, d.component_count(), want)
+
+
+# --- Stack automaton validator ------------------------------------------------------------------------------------
+
+from solutions.stack_automaton import (  # noqa: E402
+    validate,
+    validate_simple,
+    nesting_depth,
+    first_unmatched,
+    ValidationError,
+)
+
+
+def test_validate_balanced():
+    r = validate("({[]})")
+    assert r.ok and r.max_depth == 3
+    assert validate("(())").ok
+    assert validate("").ok                      # empty string is balanced
+    assert validate("a(b+c)[d]").ok             # non-bracket chars ignored
+
+
+def test_validate_mismatch_position():
+    r = validate("([)]")
+    assert not r.ok
+    assert r.error_index == 2                   # the ')' that doesn't match '['
+    assert r.error_char == ")"
+
+
+def test_validate_unmatched_closer():
+    r = validate("())")
+    assert not r.ok and r.error_index == 2      # closer with empty stack
+
+
+def test_validate_unclosed_opener():
+    r = validate("(((")
+    assert not r.ok
+    assert r.error_index == 2                   # innermost unclosed opener
+
+
+def test_depth_trace_exact():
+    r = validate("(())")
+    assert r.depth_trace == [1, 2, 1, 0]        # per-character stack depth
+
+
+def test_validate_simple_parens_only():
+    assert validate_simple("(a+b)*[c]") is True   # [] ignored by the paren-only map? NO —
+    # validate_simple uses {"(": ")"} only, so '[' and ']' are non-bracket chars: ignored.
+    assert validate_simple("(a+b") is False
+
+
+def test_nesting_depth():
+    assert nesting_depth("(((x)))") == 3
+    assert nesting_depth("()()()") == 1
+    assert nesting_depth("") == 0
+    assert nesting_depth(")(") == 1               # dip clamped at 0, then opener -> depth 1
+
+
+def test_first_unmatched():
+    assert first_unmatched("([)]") == 2
+    assert first_unmatched("(())") == -1
+    assert first_unmatched(")(") == 0             # unmatched ')' at index 0 (stack empty)
+
+
+def test_validate_duplicate_closer_error():
+    with pytest.raises(ValidationError):
+        validate("()", {"(": ")", "[": ")"})     # two openers share one closer
+
+
+def test_validate_custom_pairs():
+    pairs = {"<": ">"}
+    assert validate("<a<b>c>", pairs).ok
+    assert not validate("<a>b>", pairs).ok
+
+
+def test_max_depth_random_agreement():
+    import random
+
+    rng = random.Random(263)
+    pairs = default_pairs_map() if False else {"(": ")", "[": "]", "{": "}"}
+    for _ in range(80):
+        n = rng.randint(0, 30)
+        s = "".join(rng.choice("()[]{}") for _ in range(n))
+        r = validate(s)
+        # max_depth must equal the running open-count max (independent computation).
+        depth = best = 0
+        for ch in s:
+            if ch in "([{":
+                depth += 1
+                best = max(best, depth)
+            elif depth:
+                depth -= 1
+        assert r.max_depth == best or not r.ok   # invalid strings may stop early
