@@ -3122,3 +3122,66 @@ def test_max_product_indices_slice_matches_value():
         for x in v[lo : hi + 1]:
             prod *= x
         assert prod == max_product(v), (v, idx, prod)
+
+
+# --- Shunting-yard ------------------------------------------------------------------------------
+
+from solutions.shunting_yard import to_rpn, eval_rpn, evaluate, ShuntingYardError  # noqa: E402
+
+
+def test_shunting_yard_precedence():
+    assert evaluate(["2", "+", "3", "*", "4"]) == 14.0     # 2 + (3*4)
+    assert evaluate(["(", "2", "+", "3", ")", "*", "4"]) == 20.0
+    assert to_rpn(["2", "+", "3", "*", "4"]) == ["2", "3", "4", "*", "+"]
+
+
+def test_shunting_yard_left_associativity():
+    assert evaluate(["100", "/", "10", "/", "2"]) == 5.0   # (100/10)/2, not 100/(10/2)
+    assert evaluate(["6", "-", "3", "-", "2"]) == 1.0      # (6-3)-2
+
+
+def test_shunting_yard_errors():
+    with pytest.raises(ShuntingYardError):
+        evaluate(["(", "2", "+", "3"])          # unbalanced '('
+    with pytest.raises(ShuntingYardError):
+        evaluate(["2", ")", "+", "3"])          # unbalanced ')'
+    with pytest.raises(ShuntingYardError):
+        evaluate(["2", "%", "3"])               # unknown token
+    with pytest.raises(ShuntingYardError):
+        eval_rpn(["2", "+"])                    # operator with one operand
+    with pytest.raises(ShuntingYardError):
+        eval_rpn(["2", "3"])                    # leftover operands
+    with pytest.raises(ShuntingYardError):
+        evaluate(["4", "/", "(", "2", "-", "2", ")"])  # division by zero
+
+
+def test_shunting_yard_single_number():
+    assert evaluate(["42"]) == 42.0
+    assert to_rpn(["42"]) == ["42"]
+
+
+def test_shunting_yard_round_trip_random():
+    import random
+
+    rng = random.Random(137)
+    ops = ["+", "-", "*"]
+
+    def gen(depth: int) -> list[str]:
+        if depth == 0 or rng.random() < 0.3:
+            return [str(rng.randint(0, 9))]
+        left = gen(depth - 1)
+        right = gen(depth - 1)
+        op = rng.choice(ops)
+        if rng.random() < 0.4:
+            return ["("] + left + [op] + right + [")"]
+        return left + [op] + right
+
+    for _ in range(100):
+        toks = gen(3)
+        rpn = to_rpn(toks)
+        assert eval_rpn(rpn) == evaluate(toks), (toks, rpn)
+
+
+def test_shunting_yard_nested_parens():
+    toks = ["(", "(", "1", "+", "2", ")", "*", "(", "3", "+", "4", ")", ")"]
+    assert evaluate(toks) == 21.0
