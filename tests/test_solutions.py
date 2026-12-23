@@ -3657,3 +3657,87 @@ def test_golden_section_fewer_evals():
 
     golden_section(f, 0, 2, tol=1e-6)
     assert calls[0] < 120   # log_phi(2/1e-6) ~ 31 iterations + warm-up slack
+
+
+# --- Open-addressing hash map (linear probing + tombstones) ------------------------------------------
+
+from solutions.open_addressing_map import LinearProbingMap, Tombstone, ProbeStats  # noqa: E402
+
+
+def test_open_map_put_get_remove():
+    m = LinearProbingMap()
+    m.put("a", 1)
+    m.put("b", 2)
+    assert m.get("a") == 1 and m.get("b") == 2
+    assert m.get("zz") is None
+    assert "a" in m and "zz" not in m
+    assert len(m) == 2
+    assert m.remove("b") is True
+    assert m.remove("b") is False        # second remove: already gone
+    assert m.get("b") is None and len(m) == 1
+
+
+def test_open_map_update_in_place():
+    m = LinearProbingMap()
+    m.put("x", 1)
+    m.put("x", 2)
+    assert m.get("x") == 2 and len(m) == 1
+
+
+def test_open_map_tombstone_does_not_orphan_chain():
+    """Delete mid-chain, then verify every later entry is still findable."""
+    m = LinearProbingMap()
+    for i in range(20):
+        m.put(f"k{i}", i)
+    m.remove("k5")
+    for i in range(20):
+        if i != 5:
+            assert m.get(f"k{i}") == i, i
+    assert "k5" not in m
+
+
+def test_open_map_resize_keeps_everything():
+    m = LinearProbingMap()
+    for i in range(500):
+        m.put(i, i * 2)
+    assert len(m) == 500
+    assert all(m.get(i) == i * 2 for i in range(500))
+
+
+def test_open_map_stored_none_vs_missing():
+    m = LinearProbingMap()
+    m.put("n", None)
+    assert m.get("n", "default") is None      # stored None, not the default
+    assert m.get("absent", "default") == "default"
+
+
+def test_open_map_diagnostics_shape():
+    m = LinearProbingMap()
+    m.put_many([(f"k{i}", i) for i in range(10)])
+    stats = m.collision_diagnostics()
+    assert isinstance(stats, ProbeStats)
+    assert stats.occupied == 10
+    assert stats.tombstones == 0
+    d = stats.as_dict()
+    assert d["occupied"] == 10 and d["empty"] > 0
+
+
+def test_open_map_random_round_trip():
+    import random
+
+    rng = random.Random(173)
+    for _ in range(60):
+        m = LinearProbingMap()
+        live: dict[str, int] = {}
+        for op in range(200):
+            k = f"k{rng.randint(0, 40)}"
+            if rng.random() < 0.7:
+                v = rng.randint(0, 999)
+                m.put(k, v)
+                live[k] = v
+            else:
+                m.remove(k)
+                live.pop(k, None)
+        assert len(m) == len(live)
+        for k, v in live.items():
+            assert m.get(k) == v, (k, v)
