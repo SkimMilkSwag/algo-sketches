@@ -4538,3 +4538,82 @@ def test_knight_distance_symmetric():
         a = rng.randrange(64)
         b = rng.randrange(64)
         assert knight_distance(a, b) == knight_distance(b, a), (a, b)
+
+
+# --- Rabin-Karp rolling hash --------------------------------------------------------------------------------------
+
+from solutions.rabin_karp import (  # noqa: E402
+    RollingHash,
+    rabin_karp,
+    rabin_karp_brute,
+    false_positive_rate,
+    RollingHashError,
+)
+
+
+def test_rabin_karp_known():
+    assert rabin_karp("aba", "abababa") == [0, 2, 4]
+    assert rabin_karp("xyz", "abab") == []
+    assert rabin_karp("", "abc") == []          # empty pattern: no occurrences
+    assert rabin_karp("abc", "ab") == []        # pattern longer than text
+
+
+def test_rabin_karp_single_char():
+    assert rabin_karp("a", "banana") == [1, 3, 5]
+    assert rabin_karp("z", "banana") == []
+
+
+def test_rolling_hash_slide():
+    rh = RollingHash(base=256, mod=1_000_003)
+    # Slide "ab" -> "bc": drop 'a', add 'c'. Must equal hash_window("bc").
+    h_ab = rh.hash_window("ab")
+    h_slide = rh.slide(h_ab, "a", "c", 2)
+    assert h_slide == rh.hash_window("bc")
+
+
+def test_rolling_hash_coefficient_matters():
+    # The classic bug: using base^0 instead of base^(m-1) for the leaving char.
+    # With the wrong coefficient, different windows collide; with the right
+    # one they don't (for these parameters). Pin distinctness.
+    rh = RollingHash(base=256, mod=1009)
+    hashes = {rh.hash_window(s) for s in ["ab", "ba", "ac", "ca", "bc", "cb"]}
+    assert len(hashes) == 6                      # all six 2-char strings distinct
+
+
+def test_false_positive_rate_mod_dependent():
+    # Small mod -> visible collisions; huge mod -> (almost) none.
+    small = false_positive_rate(trials=500, mod=101, length=8, seed=1)
+    big = false_positive_rate(trials=500, mod=1_000_000_007, length=8, seed=1)
+    assert small >= big
+    assert big == 0.0 or big < 0.05
+
+
+def test_rabin_karp_errors():
+    with pytest.raises(RollingHashError):
+        RollingHash(base=1)
+    with pytest.raises(RollingHashError):
+        RollingHash(mod=1)
+
+
+def test_rabin_karp_random_matches_brute():
+    import random
+
+    rng = random.Random(241)
+    for _ in range(80):
+        text = "".join(rng.choice("abc") for _ in range(rng.randint(0, 40)))
+        pat = "".join(rng.choice("abc") for _ in range(rng.randint(1, 5)))
+        assert rabin_karp(pat, text) == rabin_karp_brute(pat, text), (pat, text)
+
+
+def test_rabin_karp_long_text_performance():
+    # Rolling hash must stay linear-ish: a long text with many windows.
+    # (4-char alphabet over 5000 chars yields ~12 "abcd" occurrences — the
+    # count is data-dependent, so pin agreement with brute, not a magnitude.)
+    import random
+
+    rng = random.Random(251)
+    text = "".join(rng.choice("abcd") for _ in range(5000))
+    pat = "abcd"
+    got = rabin_karp(pat, text)
+    assert got == rabin_karp_brute(pat, text)
+    assert len(got) >= 1                         # at least one occurrence found
