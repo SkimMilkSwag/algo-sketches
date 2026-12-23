@@ -3004,3 +3004,64 @@ def test_interval_merge_disjoint_stays_disjoint():
     iv = [(0, 1), (5, 6), (10, 11)]
     assert merge_sweep(iv) == iv
     assert merge_heap(iv) == iv
+
+
+# --- Range-min Fenwick variant --------------------------------------------------------------------
+
+from solutions.range_min_fenwick import RangeMinFenwick, range_min_naive  # noqa: E402
+
+
+def test_range_min_known():
+    t = RangeMinFenwick.build([5, 2, 8, 1, 9, 3])
+    assert t.query_min(0, 5) == 1
+    assert t.query_min(2, 4) == 1
+    assert t.query_min(1, 1) == 2
+    assert len(t) == 6
+
+
+def test_range_min_after_update():
+    t = RangeMinFenwick.build([5, 2, 8, 1, 9, 3])
+    t.update(2, 0)                      # lower a value -> queries see it
+    assert t.query_min(0, 5) == 0
+    t.update(2, 100)                    # raise it back -> old min gone
+    assert t.query_min(0, 5) == 1
+    assert t.query_min(2, 4) == 1
+
+
+def test_range_min_edge_cases():
+    t = RangeMinFenwick.build([7])
+    assert t.query_min(0, 0) == 7
+    with pytest.raises(IndexError):
+        t.update(1, 5)
+    with pytest.raises(ValueError):
+        t.query_min(2, 1)
+
+
+def test_range_min_random_matches_naive():
+    import random
+
+    rng = random.Random(109)
+    for _ in range(60):
+        n = rng.randint(1, 30)
+        v = [rng.randint(-20, 20) for _ in range(n)]
+        tr = RangeMinFenwick.build(v)
+        for _ in range(10):
+            l = rng.randrange(n)
+            r = rng.randrange(l, n)
+            assert tr.query_min(l, r) == range_min_naive(v, l, r), (v, l, r)
+            i = rng.randrange(n)
+            nv = rng.randint(-20, 20)
+            tr.update(i, nv)
+            v[i] = nv
+
+
+def test_range_min_single_element_ranges():
+    import random
+
+    rng = random.Random(113)
+    for _ in range(40):
+        n = rng.randint(1, 20)
+        v = [rng.randint(-9, 9) for _ in range(n)]
+        tr = RangeMinFenwick.build(v)
+        for i in range(n):
+            assert tr.query_min(i, i) == v[i]
