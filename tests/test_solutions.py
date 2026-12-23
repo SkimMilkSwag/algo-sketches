@@ -3450,3 +3450,76 @@ def test_z_array_window_reuse():
     for i in range(1, len(s)):
         # Every z value must be verifiable directly.
         assert s[: z[i]] == s[i : i + z[i]]
+
+
+# --- Binary lifting queries (kth ancestor, level ancestor) ------------------------------------------
+
+from solutions.binary_lifting_queries import (  # noqa: E402
+    kth_ancestor,
+    level_ancestor,
+    jump_table_diagnostics,
+    depths,
+    TreeLiftingError,
+)
+
+# Chain tree: 3 -> 2 -> 1 -> 0 (root). parents[i] = i - 1.
+_CHAIN = [None, 0, 1, 2]
+
+
+def test_depths_chain_and_star():
+    assert depths(_CHAIN, 0) == [0, 1, 2, 3]
+    assert depths([None, 0, 0, 0], 0) == [0, 1, 1, 1]   # star: root + children
+
+
+def test_kth_ancestor_chain():
+    assert kth_ancestor(_CHAIN, 0, 3, 0) == 3      # k=0 is the node itself
+    assert kth_ancestor(_CHAIN, 0, 3, 1) == 2
+    assert kth_ancestor(_CHAIN, 0, 3, 3) == 0
+    assert kth_ancestor(_CHAIN, 0, 3, 4) is None   # k exceeds depth
+
+
+def test_kth_ancestor_star_and_errors():
+    star = [None, 0, 0, 0]
+    assert kth_ancestor(star, 0, 1, 5) is None
+    with pytest.raises(TreeLiftingError):
+        kth_ancestor(_CHAIN, 0, 3, -1)             # negative k
+
+
+def test_level_ancestor():
+    assert level_ancestor(_CHAIN, 0, 3, 1, 1) == 1   # ancestor of 3 at depth 1
+    assert level_ancestor(_CHAIN, 0, 1, 3, 2) is None  # u too shallow
+    assert level_ancestor(_CHAIN, 0, 3, 9, 0) == 0    # lift all the way to root
+
+
+def test_jump_table_diagnostics():
+    diag = jump_table_diagnostics(_CHAIN, 0)
+    assert len(diag) == 4
+    assert diag[3]["depth"] == 3
+    assert diag[3]["jumps"][0] == 2                 # 1st ancestor
+    assert diag[3]["jumps"][1] == 1                 # 2nd ancestor
+    assert diag[0]["jumps"][0] == -1                # root has no parent
+
+
+def test_depths_validation():
+    with pytest.raises(TreeLiftingError):
+        depths(_CHAIN, 9)                           # root out of range
+    with pytest.raises(TreeLiftingError):
+        depths([None, 0, 1, 5], 0)                  # dangling parent
+    with pytest.raises(TreeLiftingError):
+        depths([None, 0], 1)                        # "root" with a parent
+
+
+def test_kth_ancestor_random_chain_consistency():
+    import random
+
+    rng = random.Random(163)
+    for _ in range(50):
+        n = rng.randint(2, 15)
+        parents = [None] + [i - 1 for i in range(1, n)]   # chain 0..n-1
+        d = depths(parents, 0)
+        assert d == list(range(n))
+        for u in range(n):
+            for k in range(0, min(u + 2, n + 1)):
+                got = kth_ancestor(parents, 0, u, k)
+                want = u - k if u - k >= 0 else None
+                assert got == want, (n, u, k, got, want)
