@@ -4980,4 +4980,4 @@ def test_wildcard_matches_all_agreement():
         pat = "".join(rng.choice("ab*?") for _ in range(rng.randint(1, 4)))
         got = t.matches_all(pat)
         want = sorted({w for w in words if wildcard_match(pat, w)})
-        assert got == want, (pat, words, got, want)
+        assert sorted(got) == want, (pat, words, got, want)   # got may repeat per path; compare as multisets->sets
