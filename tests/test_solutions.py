@@ -1675,3 +1675,65 @@ def test_union_find_empty():
     uf = UnionFind(0)
     assert uf.count() == 0
     assert uf.groups() == []
+
+
+# --- KMP ------------------------------------------------------------------------
+
+from solutions.kmp import (  # noqa: E402
+    failure_function,
+    kmp_search,
+    kmp_search_first,
+    kmp_count,
+)
+
+
+def test_failure_function_known():
+    assert failure_function("aabaa") == [0, 1, 0, 1, 2]
+    assert failure_function("abab") == [0, 0, 1, 2]
+    assert failure_function("") == []
+    assert failure_function("a") == [0]
+
+
+def test_kmp_search_known():
+    assert kmp_search("aaa", "aa") == [0, 1]        # overlapping matches
+    assert kmp_search("abxabx", "abx") == [0, 3]
+    assert kmp_search("hello", "ll") == [2]
+    assert kmp_search("abc", "z") == []
+    assert kmp_search("ab", "abcd") == []           # pattern longer than text
+
+
+def test_kmp_empty_pattern():
+    assert kmp_search("abc", "") == [0, 1, 2, 3]
+    assert kmp_search_first("abc", "") == 0
+
+
+def test_kmp_search_first():
+    assert kmp_search_first("hello", "ll") == 2
+    assert kmp_search_first("abc", "d") == -1
+    assert kmp_search_first("", "a") == -1
+
+
+def test_kmp_count_overlaps():
+    assert kmp_count("aaaa", "aa") == 3
+    assert kmp_count("abcdef", "f") == 1
+    assert kmp_count("xyz", "abc") == 0
+
+
+def test_kmp_random_vs_find():
+    import random
+
+    rng = random.Random(29)
+    alphabet = "ab"
+    for _ in range(150):
+        text = "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 30)))
+        pattern = "".join(rng.choice(alphabet) for _ in range(rng.randint(1, 5)))
+        # str.find reference: walk all occurrences manually.
+        ref = []
+        start = text.find(pattern)
+        while start != -1:
+            ref.append(start)
+            start = text.find(pattern, start + 1)
+        assert kmp_search(text, pattern) == ref, (text, pattern)
+        first = ref[0] if ref else -1
+        assert kmp_search_first(text, pattern) == first
+        assert kmp_count(text, pattern) == len(ref)
