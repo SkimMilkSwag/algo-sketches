@@ -3249,3 +3249,75 @@ def test_coloring_cycle_odd_needs_three():
     assert max(backtrack_color(3, cycle)) + 1 == 3
     even = [(0, 1), (1, 2), (2, 3), (3, 0)]
     assert max(backtrack_color(4, even)) + 1 == 2
+
+
+# --- Circular-buffer queue ------------------------------------------------------------------------
+
+from solutions.circular_queue import (  # noqa: E402
+    CircularQueue,
+    QueueFullError,
+    QueueEmptyError,
+)
+
+
+def test_circular_queue_basic_fifo():
+    q = CircularQueue(3)
+    for x in [1, 2, 3]:
+        q.enqueue(x)
+    assert q.tolist() == [1, 2, 3]
+    assert q.dequeue() == 1
+    assert q.dequeue() == 2
+    assert len(q) == 1 and q.peek() == 3
+
+
+def test_circular_queue_wraparound():
+    """Fill, drain partially, refill — the tail writes back over freed slots."""
+    q = CircularQueue(3)
+    for x in [1, 2, 3]:
+        q.enqueue(x)
+    q.dequeue()
+    q.dequeue()            # head now at index 2; slots 0,1 free
+    q.enqueue(9)           # writes index 0
+    q.enqueue(8)           # writes index 1
+    assert q.tolist() == [3, 9, 8]
+    assert q.is_full
+
+
+def test_circular_queue_full_and_empty_errors():
+    q = CircularQueue(2)
+    with pytest.raises(QueueEmptyError):
+        q.dequeue()
+    with pytest.raises(QueueEmptyError):
+        q.peek()
+    q.enqueue("a")
+    q.enqueue("b")
+    assert q.is_full
+    with pytest.raises(QueueFullError):
+        q.enqueue("c")
+
+
+def test_circular_queue_capacity_validation():
+    with pytest.raises(ValueError):
+        CircularQueue(0)
+    with pytest.raises(ValueError):
+        CircularQueue(-3)
+
+
+def test_circular_queue_random_fifo_order():
+    import random
+
+    rng = random.Random(149)
+    for _ in range(60):
+        cap = rng.randint(1, 12)
+        q = CircularQueue(cap)
+        pushed: list[int] = []
+        popped: list[int] = []
+        for _ in range(rng.randint(1, 60)):
+            if not q.is_full and (q.is_empty or rng.random() < 0.6):
+                x = rng.randint(0, 99)
+                q.enqueue(x)
+                pushed.append(x)
+            elif not q.is_empty:
+                popped.append(q.dequeue())
+        # Whatever remains must be the tail of the push sequence.
+        assert q.tolist() == pushed[len(popped):]
