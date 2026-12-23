@@ -4022,3 +4022,80 @@ def test_matmul_and_transpose():
 def test_identity():
     assert identity(3) == [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
     assert identity(0) == []
+
+
+# --- Weighted interval scheduling ---------------------------------------------------------------------------
+
+from solutions.weighted_scheduling import (  # noqa: E402
+    weighted_schedule_dp,
+    weighted_schedule_memo,
+    weighted_schedule_brute,
+    selected_intervals_dp,
+    ScheduleError,
+)
+
+
+def test_weighted_scheduling_known():
+    ivs = [(0, 6, 4), (1, 4, 3), (3, 5, 2), (0, 7, 2), (5, 9, 3), (5, 7, 3), (6, 8, 2), (7, 9, 4), (8, 9, 4)]
+    assert weighted_schedule_dp(ivs) == 10.0
+    assert weighted_schedule_memo(ivs) == 10.0
+    assert weighted_schedule_brute(ivs) == 10.0
+
+
+def test_weighted_scheduling_touching_allowed():
+    # e1 <= s2: touching endpoints are compatible (half-open convention).
+    assert weighted_schedule_dp([(0, 2, 5), (2, 4, 5)]) == 10.0
+
+
+def test_weighted_scheduling_empty_and_single():
+    assert weighted_schedule_dp([]) == 0.0
+    assert weighted_schedule_memo([]) == 0.0
+    assert weighted_schedule_brute([]) == 0.0
+    assert weighted_schedule_dp([(1, 3, 7)]) == 7.0
+
+
+def test_weighted_scheduling_errors():
+    with pytest.raises(ScheduleError):
+        weighted_schedule_dp([(5, 3, 1)])          # end before start
+    with pytest.raises(ScheduleError):
+        weighted_schedule_memo([(2, 1, 5)])
+
+
+def test_selected_intervals_consistent_with_total():
+    ivs = [(0, 6, 4), (1, 4, 3), (3, 5, 2), (0, 7, 2), (5, 9, 3), (5, 7, 3), (6, 8, 2), (7, 9, 4), (8, 9, 4)]
+    chosen = selected_intervals_dp(ivs)
+    total = sum(v for _, _, v in chosen)
+    assert total == weighted_schedule_dp(ivs)
+    # Chosen intervals must be pairwise compatible and start-ordered.
+    prev_end = None
+    for s, e, _ in chosen:
+        if prev_end is not None:
+            assert s >= prev_end
+        prev_end = e
+
+
+def test_weighted_scheduling_random_three_way_agreement():
+    import random
+
+    rng = random.Random(199)
+    for _ in range(80):
+        n = rng.randint(0, 10)
+        ivs = []
+        for _ in range(n):
+            s = rng.randint(0, 20)
+            e = s + rng.randint(0, 8)
+            v = rng.randint(1, 10)
+            ivs.append((s, e, v))
+        a = weighted_schedule_dp(ivs)
+        b = weighted_schedule_memo(ivs)
+        c = weighted_schedule_brute(ivs)
+        assert a == b == c, (ivs, a, b, c)
+
+
+def test_weighted_scheduling_overlapping_forces_choice():
+    # Two overlapping intervals: must pick the better one, not both.
+    ivs = [(0, 5, 10), (1, 6, 9)]
+    assert weighted_schedule_dp(ivs) == 10.0
+    # Three-way overlap chain: middle wins.
+    ivs2 = [(0, 4, 3), (2, 6, 10), (4, 8, 3)]
+    assert weighted_schedule_dp(ivs2) == 10.0
