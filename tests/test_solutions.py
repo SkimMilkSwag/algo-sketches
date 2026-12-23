@@ -2781,3 +2781,60 @@ def test_dfs_cycle_self_consistency():
         if extra[0] != extra[1] and extra not in es and (extra[1], extra[0]) not in es:
             es.append(extra)
             assert has_cycle(n, es)
+
+# --- LCS alignment ------------------------------------------------------------------------------
+
+from solutions.lcs_align import (  # noqa: E402
+    lcs_length,
+    lcs_align,
+    lcs_brute,
+    alignment_is_consistent,
+)
+
+
+def test_lcs_length_known():
+    assert lcs_length("ABCBDAB", "BDCABA") == 4
+    assert lcs_length("", "abc") == 0
+    assert lcs_length("abc", "abc") == 3
+    assert lcs_length("abc", "xyz") == 0
+
+
+def test_lcs_align_known():
+    aa, bb = lcs_align("ABCBDAB", "BDCABA")
+    assert len(aa) == len(bb)
+    assert alignment_is_consistent("ABCBDAB", "BDCABA", aa, bb)
+
+
+def test_lcs_align_degenerate():
+    aa, bb = lcs_align("", "")
+    assert (aa, bb) == ("", "")
+    aa, bb = lcs_align("abc", "")
+    assert aa == "abc" and bb == "---"
+    aa, bb = lcs_align("", "abc")
+    assert aa == "---" and bb == "abc"
+
+
+def test_lcs_brute_matches_dp():
+    import random
+
+    rng = random.Random(89)
+    for _ in range(60):
+        a = "".join(rng.choice("ABC") for _ in range(rng.randint(0, 10)))
+        b = "".join(rng.choice("ABC") for _ in range(rng.randint(0, 10)))
+        assert lcs_length(a, b) == lcs_brute(a, b), (a, b)
+
+
+def test_alignment_consistent_random():
+    import random
+
+    rng = random.Random(97)
+    for _ in range(60):
+        a = "".join(rng.choice("ABCD") for _ in range(rng.randint(0, 12)))
+        b = "".join(rng.choice("ABCD") for _ in range(rng.randint(0, 12)))
+        aa, bb = lcs_align(a, b)
+        assert alignment_is_consistent(a, b, aa, bb), (a, b, aa, bb)
+
+
+def test_alignment_helper_rejects_bad_input():
+    assert not alignment_is_consistent("abc", "abc", "ab", "abc")   # length mismatch
+    assert not alignment_is_consistent("abc", "abd", "a-c", "a-d")  # both gaps
