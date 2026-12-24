@@ -30,6 +30,7 @@ added over time.
 | Huffman Coding | `solutions/huffman.py` | greedy frequency merge (min-heap) → codeword lengths; canonical decode from lengths alone (+ exhaustive merge-order reference) | O(V log V) encode, O(bits) decode, O(V) space |
 | Twenty-Four Game (checker) | `solutions/twenty_four.py` | CYK interval DP over operand subsets: value set per subset built bottom-up by size, tolerance-merged floats (+ exhaustive pair-reduction reference) | O(3^n · V²) time, O(2^n · n) space |
 | Maximum Subarray (Kadane) | `solutions/maximum_subarray.py` | single left-to-right sweep with run-start bookkeeping for index reconstruction (+ O(n^2) brute reference) | O(n) time, O(1) space |
+| Dijkstra Shortest Paths | `solutions/dijkstra.py` | min-heap (stale-entry skip) + predecessor reconstruction (+ Bellman-Ford cross-check for negative weights) | O(E log V) time, O(V) space |
 
 ## Run the tests
 
