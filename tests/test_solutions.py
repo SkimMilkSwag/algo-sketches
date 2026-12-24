@@ -1227,6 +1227,41 @@ def test_dijkstra_source_out_of_range():
         dijkstra(3, [], 7)
 
 
+def test_dijkstra_empty_graph():
+    # No edges at all: only the source has a finite distance; every other
+    # node is unreachable (inf) and has no predecessor entry.
+    distances, predecessors = dijkstra(3, [], 1)
+    assert distances == {0: math.inf, 1: 0.0, 2: math.inf}
+    assert predecessors == {}
+    assert shortest_path(predecessors, 1) is None  # source itself: no walk
+
+
+def test_dijkstra_zero_node_graph():
+    # num_nodes=0 with a valid (empty) edge list: nothing to settle, and the
+    # source check must reject it rather than index into an empty range.
+    with pytest.raises(ValueError):
+        dijkstra(0, [], 0)
+
+
+def test_dijkstra_self_loop_does_not_disturb_distances():
+    # A self-loop (u, u, w) is a no-op for shortest paths — the settled
+    # distance can never improve through it. Pin that it doesn't crash or
+    # corrupt the predecessor map.
+    edges = [(0, 1, 2), (1, 1, 5), (1, 2, 3)]
+    distances, predecessors = dijkstra(3, edges, 0)
+    assert distances == {0: 0.0, 1: 2.0, 2: 5.0}
+    assert shortest_path(predecessors, 2) == [0, 1, 2]
+
+
+def test_dijkstra_duplicate_edges_tolerated():
+    # Two parallel edges between the same pair: the cheaper one wins and the
+    # more expensive one is simply never settled.
+    edges = [(0, 1, 9), (0, 1, 3), (1, 2, 4)]
+    distances, predecessors = dijkstra(3, edges, 0)
+    assert distances == {0: 0.0, 1: 3.0, 2: 7.0}
+    assert shortest_path(predecessors, 2) == [0, 1, 2]
+
+
 def test_dijkstra_negative_edge_matches_bellman_ford():
     # Dijkstra still gives the right answer here (no negative cycle), and the
     # Bellman-Ford reference agrees — the cross-check is the point.
